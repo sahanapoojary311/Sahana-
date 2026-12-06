@@ -1,0 +1,76 @@
+/*
+ * VISTORA Design System Tokens
+ * Adapted from ref/DESIGN.md editorial luxury structure to VISTORA's
+ * Blush Pink, Cream, Warm Ivory, Beige, and Muted Rose Gold beauty palette.
+ * All primary text/surface pairings are tuned for WCAG 2.2 AA (>= 4.5:1 body, >= 3:1 large).
+ */
+
+:root {
+  /* Core Brand & Surface Palette */
+  --color-ivory: #fbf7f4;
+  --color-cream: #f5ece6;
+  --color-paper: #fffdfc;
+  --color-blush: #f6e2e5;
+  --color-blush-deep: #e5bfc6;
+  --color-beige: #eae0d5;
+  --color-sand: #dfcfc3;
+  --color-rose-gold: #8e4f58;
+  --color-rose-gold-dark: #733b43;
+  --color-rose-gold-soft: #c48b92;
+  --color-ink: #2b2124;
+  --color-muted: #66575b;
+  --color-taupe: #78656a;
+  --color-white: #ffffff;
+
+  /* Functional Colours */
+  --color-success: #2f664b;
+  --color-success-bg: #edf5f0;
+  --color-warning: #8c5916;
+  --color-warning-bg: #fbf4e8;
+  --color-error: #9c3330;
+  --color-error-bg: #fbeeed;
+  --color-info: #3f5d70;
+  --color-info-bg: #eef3f6;
+
+  /* Typography */
+  --font-serif: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --font-sans: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  /* Spacing Scale (4px base rhythm) */
+  --space-1: 0.25rem; /* 4px */
+  --space-2: 0.5rem; /* 8px */
+  --space-3: 0.75rem; /* 12px */
+  --space-4: 1rem; /* 16px */
+  --space-5: 1.25rem; /* 20px */
+  --space-6: 1.5rem; /* 24px */
+  --space-8: 2rem; /* 32px */
+  --space-10: 2.5rem; /* 40px */
+  --space-12: 3rem; /* 48px */
+  --space-16: 4rem; /* 64px */
+  --space-20: 5rem; /* 80px */
+  --space-24: 6rem; /* 96px */
+
+  /* Layout */
+  --container-max: 1320px;
+  --gutter-mobile: 1rem;
+  --gutter-tablet: 1.75rem;
+  --gutter-desktop: 3rem;
+
+  /* Radii & Borders */
+  --radius-none: 0px;
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-full: 9999px;
+  --border-thin: 1px solid var(--color-sand);
+
+  /* Elevation (restrained per DESIGN.md) */
+  --shadow-subtle: 0 2px 10px rgba(43, 33, 36, 0.05);
+  --shadow-drawer: 0 10px 30px rgba(43, 33, 36, 0.12);
+  --shadow-modal: 0 18px 48px rgba(43, 33, 36, 0.18);
+
+  /* Motion */
+  --duration-fast: 160ms;
+  --duration-medium: 240ms;
+  --duration-drawer: 300ms;
+  --easing-standard: cubic-bezier(0.22, 1, 0.36, 1);
+}

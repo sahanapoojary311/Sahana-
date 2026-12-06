@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="VISTORA">
+  <rect width="64" height="64" rx="14" fill="#733b43" />
+  <rect x="4" y="4" width="56" height="56" rx="11" fill="none" stroke="#e5bfc6" stroke-opacity="0.45" stroke-width="1.5" />
+  <path
+    d="M19 18L32 47L45 18H39.4L32 35.6L24.6 18H19Z"
+    fill="#fbf7f4"
+  />
+  <circle cx="32" cy="14" r="2.2" fill="#f6e2e5" />
+</svg>

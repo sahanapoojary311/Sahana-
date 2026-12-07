@@ -1,13 +1,24 @@
 import cors from 'cors';
-import express from 'express';
-import rateLimit from 'express-rate-limit';
-import helmet from 'helmet';
+import express, { type RequestHandler } from 'express';
+import { rateLimit } from 'express-rate-limit';
+import * as helmetNs from 'helmet';
 import { serverEnv } from './config/env.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { apiRouter } from './routes/index.js';
 
+type HelmetFactory = (options?: Readonly<helmetNs.HelmetOptions>) => RequestHandler;
+
+/** Resolve Helmet callable safely across both ESM NodeNext and CJS/Vercel TypeScript builds. */
+function resolveHelmet(): HelmetFactory {
+  if (typeof helmetNs === 'function') {
+    return helmetNs as unknown as HelmetFactory;
+  }
+  return helmetNs.default as unknown as HelmetFactory;
+}
+
 export function createApp() {
   const app = express();
+  const helmet = resolveHelmet();
 
   app.set('trust proxy', 1);
 

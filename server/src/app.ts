@@ -24,7 +24,13 @@ export function createApp() {
 
   app.use(helmet());
 
-  const allowedOrigins = serverEnv.CLIENT_ORIGIN.split(',')
+  const allowedOrigins = [
+    ...serverEnv.CLIENT_ORIGIN.split(','),
+    process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : '',
+    process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : '',
+  ]
     .map((origin) => origin.trim())
     .filter(Boolean);
 

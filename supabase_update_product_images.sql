@@ -1,0 +1,56 @@
+-- ============================================================================
+-- VISTORA — UPDATE REALISTIC EDITORIAL PRODUCT PHOTOGRAPHY (SKINCARE BATCH)
+-- ============================================================================
+-- Updates primary product_images rows for the 6 Skincare products generated
+-- with editorial studio photography (served from /images/products/*.jpg).
+-- Run in Supabase SQL Editor AFTER pushing client/public/images/products/*.jpg.
+-- ============================================================================
+
+WITH new_photos (slug, image_url, storage_path, alt_text) AS (
+  VALUES
+    (
+      'niacinamide-10-zinc-clarifying-serum',
+      '/images/products/niacinamide-10-zinc-clarifying-serum.jpg',
+      'public/images/products/niacinamide-10-zinc-clarifying-serum.jpg',
+      'Lumiere Pure 10% Niacinamide + Zinc Clarifying Serum studio bottle'
+    ),
+    (
+      'vitamin-c-15-ferulic-radiance-serum',
+      '/images/products/vitamin-c-15-ferulic-radiance-serum.jpg',
+      'public/images/products/vitamin-c-15-ferulic-radiance-serum.jpg',
+      'Lumiere Pure 15% Vitamin C + Ferulic Radiance Serum amber dropper bottle'
+    ),
+    (
+      'aloe-hyaluronic-oil-free-gel-cream',
+      '/images/products/aloe-hyaluronic-oil-free-gel-cream.jpg',
+      'public/images/products/aloe-hyaluronic-oil-free-gel-cream.jpg',
+      'Veda Botanics Aloe & Hyaluronic Oil-Free Gel Cream frosted jar'
+    ),
+    (
+      'heartleaf-77-soothing-barrier-toner',
+      '/images/products/heartleaf-77-soothing-barrier-toner.jpg',
+      'public/images/products/heartleaf-77-soothing-barrier-toner.jpg',
+      'Kora Minimal Heartleaf 77% Soothing Barrier Toner bottle'
+    ),
+    (
+      'camellia-melting-cleansing-balm',
+      '/images/products/camellia-melting-cleansing-balm.jpg',
+      'public/images/products/camellia-melting-cleansing-balm.jpg',
+      'Kora Minimal Camellia Melting Cleansing Balm ceramic jar'
+    ),
+    (
+      'centella-micellar-cleansing-water',
+      '/images/products/centella-micellar-cleansing-water.jpg',
+      'public/images/products/centella-micellar-cleansing-water.jpg',
+      'Lumiere Pure Centella Micellar Cleansing Water bottle'
+    )
+)
+UPDATE public.product_images pi
+SET
+  image_url = np.image_url,
+  storage_path = np.storage_path,
+  alt_text = np.alt_text
+FROM new_photos np
+JOIN public.products p ON p.slug = np.slug
+WHERE pi.product_id = p.id
+  AND pi.is_primary = TRUE;

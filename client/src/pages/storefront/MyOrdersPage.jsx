@@ -1,12 +1,18 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { FileText, Truck } from 'lucide-react';
+import { InvoiceModal } from '@/components/storefront/InvoiceModal';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { StateNotice } from '@/components/ui/StateNotice';
 import { useStorefront } from '@/contexts/StorefrontContext';
 import { formatInr } from '@/lib/format';
-import { cancelCustomerOrder, fetchCustomerOrders } from '@/services/storefrontService';
+import {
+  cancelCustomerOrder,
+  fetchCustomerOrders,
+  fetchOrderInvoice,
+} from '@/services/storefrontService';
 import { formatDateTime } from '@/utils/adminHelpers';
 
 export function MyOrdersPage() {
@@ -14,6 +20,8 @@ export function MyOrdersPage() {
   const { user, customerProfile, authLoading, showNotice } = useStorefront();
   const [cancellingId, setCancellingId] = useState(null);
   const [cancelError, setCancelError] = useState('');
+  const [activeInvoice, setActiveInvoice] = useState(null);
+  const [loadingInvoiceId, setLoadingInvoiceId] = useState(null);
 
   const ordersQuery = useQuery({
     queryKey: ['customer-orders', customerProfile?.id],
@@ -158,25 +166,75 @@ export function MyOrdersPage() {
                 </ul>
 
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-sand)] pt-3 text-xs text-[var(--color-muted)]">
-                  <span>
-                    Shipping: {formatInr(order.shipping_charge)} &bull; Tax: {formatInr(order.tax_amount)}
-                  </span>
-                  {canCancel ? (
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      isLoading={cancellingId === order.id}
-                      onClick={() => handleCancelOrder(order.id)}
-                    >
-                      Cancel Order
-                    </Button>
-                  ) : null}
+                  <div className="space-y-1">
+                    <span>
+                      Shipping: {formatInr(order.shipping_charge)} &bull; Tax: {formatInr(order.tax_amount)}
+                    </span>
+                    {order.razorpay_payment_id ? (
+                      <p>Payment ID: {order.razorpay_payment_id}</p>
+                    ) : null}
+                    {order.tracking_number ? (
+                      <p className="flex items-center gap-1.5 text-[var(--color-ink)]">
+                        <Truck className="h-3.5 w-3.5 text-[var(--color-rose-gold-dark)]" aria-hidden="true" />
+                        <span>
+                          {order.courier_name ? `${order.courier_name}: ` : 'Tracking: '}
+                          {order.tracking_url ? (
+                            <a
+                              href={order.tracking_url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="underline text-[var(--color-rose-gold-dark)]"
+                            >
+                              {order.tracking_number}
+                            </a>
+                          ) : (
+                            order.tracking_number
+                          )}
+                        </span>
+                      </p>
+                    ) : null}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {(order.payment_status === 'paid' || order.payment_method === 'cod' || order.invoice) ? (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        isLoading={loadingInvoiceId === order.id}
+                        onClick={async () => {
+                          setCancelError('');
+                          setLoadingInvoiceId(order.id);
+                          try {
+                            const inv = await fetchOrderInvoice(order.id);
+                            setActiveInvoice(inv);
+                          } catch (err) {
+                            setCancelError(err instanceof Error ? err.message : 'Unable to load invoice.');
+                          } finally {
+                            setLoadingInvoiceId(null);
+                          }
+                        }}
+                      >
+                        <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                        GST Invoice
+                      </Button>
+                    ) : null}
+                    {canCancel ? (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        isLoading={cancellingId === order.id}
+                        onClick={() => handleCancelOrder(order.id)}
+                      >
+                        Cancel Order
+                      </Button>
+                    ) : null}
+                  </div>
                 </div>
               </article>
             );
           })}
         </div>
       )}
+      <InvoiceModal invoice={activeInvoice} onClose={() => setActiveInvoice(null)} />
     </section>
   );
 }

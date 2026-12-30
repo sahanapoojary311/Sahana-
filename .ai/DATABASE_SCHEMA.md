@@ -102,3 +102,22 @@ All privileged RPCs use `SECURITY DEFINER` with `SET search_path = public, pg_te
 | SQL Executed by Owner | Pending Manual Step | Owner runs `database_setup.sql`, `supabase_fix_admin_permissions.sql`, and `supabase_phase2_storefront.sql` in Supabase Dashboard SQL Editor |
 | Super Admin Bootstrap Verified | Pending Manual Step | Owner runs Section 7 verification queries in `supabase_fix_admin_permissions.sql` |
 | Application Connected | Ready (Pending Migration Run) | Admin & Customer Storefront frontends wired to Supabase tables & RPCs |
+
+
+---
+
+## Phase 3 Additions (`supabase_phase3_payments_gst_invoices.sql`)
+
+### New Tables
+- `payments` — Internal payment ledger linking `orders` & `customer_profiles` to `razorpay_order_id`, `razorpay_payment_id`, masked method metadata (`payment_method_details`), verification flags, amounts, and status (`created`, `attempted`, `paid`, `failed`, `cancelled`, `partially_refunded`, `refunded`).
+- `payment_attempts` — Immutable log of each checkout attempt, Razorpay payment/error codes, and gateway payload snapshots.
+- `payment_refunds` — Tracks full/partial refunds (`razorpay_refund_id`, `amount`, `status`, `reason`, `initiated_by`).
+- `payment_webhook_events` — Raw webhook log with unique `event_id` idempotency guard (`received`, `processed`, `ignored_duplicate`, `failed`).
+
+### Extended Columns & Updated RPCs
+- `orders`: `razorpay_order_id`, `razorpay_payment_id`, `payment_verified_at`, `paid_amount`, `courier_name`, `tracking_number`, `tracking_url`, `dispatched_at`, `delivered_at`, `shipping_tax_amount`, `taxable_amount`.
+- `order_items`: `taxable_value`, `discount_allocated`.
+- `shipping_settings`: `pincode_check_enabled`, `allowed_pincodes`, `blocked_pincodes`, `default_shipping_tax_rate`.
+- `business_settings`: `razorpay_enabled`, `razorpay_mode`, `auto_confirm_paid_orders`, `auto_generate_invoice_on_paid`, `email_notifications_enabled`, `sender_name`, `sender_email`.
+- `business_tax_settings`: `invoice_next_sequence`, `invoice_financial_year`, `invoice_terms`, `invoice_footer_note`.
+- RPCs: updated `calculate_checkout_summary` (accepting `p_delivery_pincode`, proportional coupon GST distribution, CGST/SGST vs IGST split), `place_customer_order`, `track_order_status`; added `generate_order_invoice` (with ownership/admin verification) and `update_order_shipment`.

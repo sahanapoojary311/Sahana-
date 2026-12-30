@@ -74,6 +74,93 @@ export async function requireAuth(
   }
 }
 
+/**
+ * Optional JWT auth middleware: attaches req.actor when a valid Bearer token is present,
+ * and allows guest checkout requests through when no Authorization header is sent.
+ */
+export async function optionalAuth(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  if (!req.headers.authorization) {
+    next();
+    return;
+  }
+  await requireAuth(req, res, next);
+}
+
+/**
+ * Checks admin/super_admin role & granular permission via Supabase service-role DB lookup.
+ */
+export function requireAdminPermission(resource: string, action: string) {
+  return async (req: AuthenticatedRequest, _res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.actor) {
+        throw new AppError(401, 'UNAUTHORIZED', 'Authentication is required.');
+      }
+      if (req.actor.accountType !== 'admin' && req.actor.accountType !== 'staff') {
+        throw new AppError(403, 'FORBIDDEN', 'Administrator access required.');
+      }
+      const adminSupabase = getSupabaseAdminClient();
+      if (!adminSupabase) {
+        throw new AppError(503, 'ADMIN_DB_UNAVAILABLE', 'Server service role key is not configured.');
+      }
+      const { data: userRoles, error: urErr } = await adminSupabase
+        .from('user_roles')
+        .select('role:roles(slug, role_permissions(permission:permissions(resource, action)))')
+        .eq('user_id', req.actor.id)
+        .eq('is_active', true);
+
+      if (urErr) {
+        throw new AppError(500, 'RBAC_CHECK_FAILED', 'Unable to verify permissions.');
+      }
+
+      type RolePermRow = {
+        role?:
+          | {
+              slug: string;
+              role_permissions?: Array<{
+                permission?: { resource: string; action: string } | Array<{ resource: string; action: string }> | null;
+              }>;
+            }
+          | Array<{
+              slug: string;
+              role_permissions?: Array<{
+                permission?: { resource: string; action: string } | Array<{ resource: string; action: string }> | null;
+              }>;
+            }>
+          | null;
+      };
+
+      const rows = (userRoles || []) as unknown as RolePermRow[];
+      const roles = rows.flatMap((r) => (Array.isArray(r.role) ? r.role : r.role ? [r.role] : []));
+
+      const isSuperAdmin = roles.some((role) => role.slug === 'super_admin');
+      const hasPerm =
+        isSuperAdmin ||
+        roles.some((role) =>
+          (role.role_permissions || []).some((rp) => {
+            const perms = Array.isArray(rp.permission)
+              ? rp.permission
+              : rp.permission
+                ? [rp.permission]
+                : [];
+            return perms.some((p) => p.resource === resource && p.action === action);
+          })
+        );
+
+      if (!hasPerm) {
+        throw new AppError(403, 'FORBIDDEN', `Missing permission ${resource}:${action}.`);
+      }
+
+      next();
+    } catch (err) {
+      next(err);
+    }
+  };
+}
+
 export function requireAccountType(allowedTypes: Array<'customer' | 'staff' | 'admin'>) {
   return (req: AuthenticatedRequest, _res: Response, next: NextFunction): void => {
     if (!req.actor) {

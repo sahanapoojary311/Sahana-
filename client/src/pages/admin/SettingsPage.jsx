@@ -39,6 +39,13 @@ export function SettingsPage() {
     currency: 'INR',
     website_status: 'active',
     business_info: '',
+    razorpay_enabled: true,
+    razorpay_mode: 'test',
+    auto_confirm_paid_orders: true,
+    auto_generate_invoice_on_paid: true,
+    email_notifications_enabled: false,
+    sender_name: 'VISTORA',
+    sender_email: '',
   });
 
   const [ship, setShip] = useState({
@@ -48,6 +55,10 @@ export function SettingsPage() {
     estimated_delivery_days: '',
     cod_enabled: false,
     delivery_notes: '',
+    default_shipping_tax_rate: '0',
+    pincode_check_enabled: false,
+    allowed_pincodes_text: '',
+    blocked_pincodes_text: '',
   });
 
   const [uploadingLogo, setUploadingLogo] = useState(false);
@@ -83,6 +94,13 @@ export function SettingsPage() {
         currency: data.business.currency || 'INR',
         website_status: data.business.website_status || 'active',
         business_info: data.business.business_info || '',
+        razorpay_enabled: data.business.razorpay_enabled ?? true,
+        razorpay_mode: data.business.razorpay_mode || 'test',
+        auto_confirm_paid_orders: data.business.auto_confirm_paid_orders ?? true,
+        auto_generate_invoice_on_paid: data.business.auto_generate_invoice_on_paid ?? true,
+        email_notifications_enabled: Boolean(data.business.email_notifications_enabled),
+        sender_name: data.business.sender_name || 'VISTORA',
+        sender_email: data.business.sender_email || '',
       });
     }
     if (data?.shipping) {
@@ -99,6 +117,18 @@ export function SettingsPage() {
         estimated_delivery_days: data.shipping.estimated_delivery_days || '',
         cod_enabled: Boolean(data.shipping.cod_enabled),
         delivery_notes: data.shipping.delivery_notes || '',
+        default_shipping_tax_rate:
+          data.shipping.default_shipping_tax_rate !== null &&
+          data.shipping.default_shipping_tax_rate !== undefined
+            ? String(data.shipping.default_shipping_tax_rate)
+            : '0',
+        pincode_check_enabled: Boolean(data.shipping.pincode_check_enabled),
+        allowed_pincodes_text: Array.isArray(data.shipping.allowed_pincodes)
+          ? data.shipping.allowed_pincodes.join(', ')
+          : '',
+        blocked_pincodes_text: Array.isArray(data.shipping.blocked_pincodes)
+          ? data.shipping.blocked_pincodes.join(', ')
+          : '',
       });
     }
   }, [data]);
@@ -245,6 +275,82 @@ export function SettingsPage() {
             />
           </FormField>
 
+          <div className="space-y-4 rounded-xl border border-neutral-200 bg-neutral-50/70 p-4">
+            <div>
+              <h3 className="text-sm font-semibold text-neutral-900">
+                Razorpay Payment Gateway & Order Automation
+              </h3>
+              <p className="text-xs text-neutral-500">
+                API keys (<code>RAZORPAY_KEY_ID</code>, <code>RAZORPAY_KEY_SECRET</code>,{' '}
+                <code>RAZORPAY_WEBHOOK_SECRET</code>) must remain exclusively in server environment
+                variables — never enter secrets here.
+              </p>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <FormField label="Razorpay Environment Mode">
+                <SelectInput
+                  value={biz.razorpay_mode}
+                  onChange={(e) => setBiz((p) => ({ ...p, razorpay_mode: e.target.value }))}
+                >
+                  <option value="test">Test / Sandbox Mode</option>
+                  <option value="live">Live Production Mode</option>
+                </SelectInput>
+              </FormField>
+            </div>
+            <div className="flex flex-wrap gap-6">
+              <ToggleCheckbox
+                label="Razorpay Online Payments Enabled"
+                checked={biz.razorpay_enabled}
+                onChange={(v) => setBiz((p) => ({ ...p, razorpay_enabled: v }))}
+              />
+              <ToggleCheckbox
+                label="Auto-Confirm Orders on Verified Payment"
+                checked={biz.auto_confirm_paid_orders}
+                onChange={(v) => setBiz((p) => ({ ...p, auto_confirm_paid_orders: v }))}
+              />
+              <ToggleCheckbox
+                label="Auto-Generate GST Invoice When Paid"
+                checked={biz.auto_generate_invoice_on_paid}
+                onChange={(v) => setBiz((p) => ({ ...p, auto_generate_invoice_on_paid: v }))}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-4 rounded-xl border border-neutral-200 bg-neutral-50/70 p-4">
+            <div>
+              <h3 className="text-sm font-semibold text-neutral-900">
+                Email Notifications (Order Confirmation & Receipts)
+              </h3>
+              <p className="text-xs text-neutral-500">
+                Configure sender identity here and supply <code>RESEND_API_KEY</code> or{' '}
+                <code>SMTP_HOST</code>/<code>SMTP_USER</code>/<code>SMTP_PASS</code> in server
+                environment variables.
+              </p>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <FormField label="Sender Display Name">
+                <TextInput
+                  placeholder="VISTORA"
+                  value={biz.sender_name}
+                  onChange={(e) => setBiz((p) => ({ ...p, sender_name: e.target.value }))}
+                />
+              </FormField>
+              <FormField label="Sender Email Address">
+                <TextInput
+                  type="email"
+                  placeholder="orders@vistora.in"
+                  value={biz.sender_email}
+                  onChange={(e) => setBiz((p) => ({ ...p, sender_email: e.target.value }))}
+                />
+              </FormField>
+            </div>
+            <ToggleCheckbox
+              label="Send Automatic Order Confirmation Emails"
+              checked={biz.email_notifications_enabled}
+              onChange={(v) => setBiz((p) => ({ ...p, email_notifications_enabled: v }))}
+            />
+          </div>
+
           <div className="flex justify-end">
             <AdminButton type="submit" isLoading={saveBizMutation.isPending}>
               Save Website Settings
@@ -265,7 +371,7 @@ export function SettingsPage() {
           }}
           className="space-y-4"
         >
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-4">
             <FormField label="Default Shipping Charge (INR)">
               <TextInput
                 type="number"
@@ -290,12 +396,54 @@ export function SettingsPage() {
                 }
               />
             </FormField>
+            <FormField label="Shipping GST Rate (%)">
+              <TextInput
+                type="number"
+                step="0.01"
+                min="0"
+                max="28"
+                placeholder="0"
+                value={ship.default_shipping_tax_rate}
+                onChange={(e) =>
+                  setShip((p) => ({ ...p, default_shipping_tax_rate: e.target.value }))
+                }
+              />
+            </FormField>
             <FormField label="Estimated Delivery Window">
               <TextInput
                 placeholder="e.g. 3–5 business days"
                 value={ship.estimated_delivery_days}
                 onChange={(e) =>
                   setShip((p) => ({ ...p, estimated_delivery_days: e.target.value }))
+                }
+              />
+            </FormField>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormField
+              label="Allowed Pincodes (comma-separated)"
+              hint="Leave empty to allow all Indian pincodes except blocked ones."
+            >
+              <TextareaInput
+                rows={2}
+                placeholder="400001, 400002, 560001"
+                value={ship.allowed_pincodes_text}
+                onChange={(e) =>
+                  setShip((p) => ({ ...p, allowed_pincodes_text: e.target.value }))
+                }
+              />
+            </FormField>
+            <FormField
+              label="Blocked Pincodes (comma-separated)"
+              hint="Orders to these 6-digit pincodes will be declined at checkout."
+            >
+              <TextareaInput
+                rows={2}
+                placeholder="799001, 194101"
+                value={ship.blocked_pincodes_text}
+                onChange={(e) =>
+                  setShip((p) => ({ ...p, blocked_pincodes_text: e.target.value }))
                 }
               />
             </FormField>
@@ -319,6 +467,11 @@ export function SettingsPage() {
               label="Cash on Delivery (COD) Enabled"
               checked={ship.cod_enabled}
               onChange={(v) => setShip((p) => ({ ...p, cod_enabled: v }))}
+            />
+            <ToggleCheckbox
+              label="Enforce Pincode Serviceability Check"
+              checked={ship.pincode_check_enabled}
+              onChange={(v) => setShip((p) => ({ ...p, pincode_check_enabled: v }))}
             />
           </div>
 

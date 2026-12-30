@@ -26,3 +26,11 @@
 - `components/admin/AdminUI.jsx` — Reusable UI primitives (`PageHeader`, `StatCard`, `DataTable`, `Pagination`, `SearchFilterBar`, `Modal`, `ConfirmDialog`, `StatusBadge`, `ImageUploadBox`, form controls).
 - `services/` — `supabaseService.js`, `dashboardService.js`, `catalogService.js`, `supplierService.js`, `inventoryService.js`, `taxCouponService.js`, `operationsService.js`.
 - `pages/admin/` — 19 Admin pages covering Auth, Dashboard, Products (+ Images & Variants), Brands, Categories, Pricing, Suppliers & POs, Inventory, GST & Taxes, Coupons, Orders, Customers, Banners, Store & Shipping Settings, Notifications, Activity Logs, Roles & Permissions, and Administrator Accounts.
+
+
+---
+
+## Phase 3 / Phase 5 Webhook, Payment & Invoice Architecture (2026-12-07)
+- **Payment Lifecycle:** Browser submits checkout -> Supabase `place_customer_order` RPC calculates authoritative INR subtotal, proportional coupon discount, GST split, and shipping charge in PostgreSQL -> Express `/api/payments/razorpay/create-order` creates Razorpay order in integer paise -> Customer completes Razorpay Checkout -> Express `/api/payments/razorpay/verify` verifies HMAC-SHA256 (`timingSafeEqual`), fetches/captures Razorpay payment API, updates `payments` & `orders` (`PAID`), clears cart, triggers `generate_order_invoice`, and dispatches Resend/SMTP confirmation email.
+- **Webhook Idempotency:** `express.json({ verify })` preserves `req.rawBody` Buffer; `/api/payments/razorpay/webhook` validates `x-razorpay-signature` over raw bytes and deduplicates via unique `payment_webhook_events.event_id`.
+- **Serverless Hosting:** `vercel.json` routes `/api/(.*)` to `/api/index.mjs` -> `server/dist/app.js`.

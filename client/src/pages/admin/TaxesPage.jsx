@@ -56,6 +56,10 @@ export function TaxesPage() {
     prices_include_gst: true,
     default_tax_class_id: '',
     invoice_prefix: 'VIS',
+    invoice_next_sequence: '1',
+    invoice_financial_year: '',
+    invoice_terms: '',
+    invoice_footer_note: '',
   });
 
   const {
@@ -86,6 +90,13 @@ export function TaxesPage() {
         prices_include_gst: Boolean(settings.prices_include_gst),
         default_tax_class_id: settings.default_tax_class_id || '',
         invoice_prefix: settings.invoice_prefix || 'VIS',
+        invoice_next_sequence:
+          settings.invoice_next_sequence !== null && settings.invoice_next_sequence !== undefined
+            ? String(settings.invoice_next_sequence)
+            : '1',
+        invoice_financial_year: settings.invoice_financial_year || '',
+        invoice_terms: settings.invoice_terms || '',
+        invoice_footer_note: settings.invoice_footer_note || '',
       });
     }
   }, [settings]);
@@ -215,6 +226,44 @@ export function TaxesPage() {
                 onChange={(e) =>
                   setBizTax((p) => ({ ...p, invoice_prefix: e.target.value.toUpperCase() }))
                 }
+              />
+            </FormField>
+            <FormField label="Invoice Financial Year" hint="e.g. 2026-27 (blank = auto)">
+              <TextInput
+                placeholder="2026-27"
+                value={bizTax.invoice_financial_year}
+                onChange={(e) =>
+                  setBizTax((p) => ({ ...p, invoice_financial_year: e.target.value }))
+                }
+              />
+            </FormField>
+            <FormField label="Next Invoice Sequence Number">
+              <TextInput
+                type="number"
+                min="1"
+                value={bizTax.invoice_next_sequence}
+                onChange={(e) =>
+                  setBizTax((p) => ({ ...p, invoice_next_sequence: e.target.value }))
+                }
+              />
+            </FormField>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <FormField label="Invoice Terms & Declaration">
+              <TextareaInput
+                rows={2}
+                placeholder="Subject to local jurisdiction. Goods once sold can be returned per policy."
+                value={bizTax.invoice_terms}
+                onChange={(e) => setBizTax((p) => ({ ...p, invoice_terms: e.target.value }))}
+              />
+            </FormField>
+            <FormField label="Invoice Footer Note">
+              <TextareaInput
+                rows={2}
+                placeholder="Thank you for shopping with VISTORA."
+                value={bizTax.invoice_footer_note}
+                onChange={(e) => setBizTax((p) => ({ ...p, invoice_footer_note: e.target.value }))}
               />
             </FormField>
           </div>
@@ -436,6 +485,36 @@ export function TaxesPage() {
               required
             />
           </FormField>
+          <div className="space-y-1.5">
+            <span className="block text-xs font-medium text-neutral-700">
+              Standard Indian GST Slab Presets
+            </span>
+            <div className="flex flex-wrap gap-2">
+              {[0, 5, 12, 18, 28].map((slab) => (
+                <button
+                  key={slab}
+                  type="button"
+                  onClick={() =>
+                    setRateForm((p) => ({
+                      ...p,
+                      rate_name: p.rate_name || `GST ${slab}%`,
+                      total_gst_rate: String(slab),
+                      cgst_rate: String(slab / 2),
+                      sgst_rate: String(slab / 2),
+                      igst_rate: String(slab),
+                    }))
+                  }
+                  className={`rounded border px-2.5 py-1 text-xs font-medium transition ${
+                    Number(rateForm.total_gst_rate) === slab
+                      ? 'border-neutral-900 bg-neutral-900 text-white'
+                      : 'border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50'
+                  }`}
+                >
+                  {slab}% GST
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="grid grid-cols-2 gap-3">
             <FormField label="Total GST (%)" required>
               <TextInput

@@ -41,3 +41,45 @@
 
 - Frontend SPA (`client/`) target: Vercel (`npm run build`).
 - Backend API (`server/`) target: Dedicated Node.js host when checkout/payment webhooks/PDF invoices are added in future phases.
+
+
+---
+
+## Phase 3: Production Domain, Razorpay, Email & Supabase Configuration (2026-12-07)
+
+### 1. Localhost URL Audit & `VITE_APP_URL` Resolution
+- All customer auth links (`resetPasswordForEmail`, `signUp` email redirects in `client/src/pages/storefront/CustomerAuthPage.jsx`), admin password recovery (`client/src/contexts/AdminAuthContext.jsx`), and backend email/CORS URLs (`server/src/config/env.ts`, `server/src/app.ts`) resolve through `getCanonicalAppUrl()`.
+- `http://localhost:5173` / `http://localhost:4000` remain solely as local-development fallbacks in `server/.env.example`, `client/.env.example`, and `getCanonicalAppUrl()` when `VITE_APP_URL` / `APP_URL` is unset. No hardcoded production redirects use localhost.
+
+### 2. Required Environment Variables (Vercel & Local)
+Set in **Vercel -> Project -> Settings -> Environment Variables** (never expose server secrets with `VITE_` prefix):
+
+#### Frontend (`client/.env` / Vercel public build env)
+- `VITE_APP_URL` — Canonical deployed domain (e.g., `https://your-domain.com`, no trailing slash)
+- `VITE_SUPABASE_URL` — Supabase project URL
+- `VITE_SUPABASE_PUBLISHABLE_KEY` — Supabase anon/publishable key
+- `VITE_API_BASE_URL` — Leave empty when frontend and `/api` share the same Vercel origin
+
+#### Backend (`server/.env` / Vercel server runtime env)
+- `APP_URL` / `VITE_APP_URL` — Canonical public frontend URL for CORS & transactional emails
+- `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`
+- `SUPABASE_SERVICE_ROLE_KEY` — **Required** for server-side Razorpay verification, webhooks, refunds & invoice generation
+- `SUPABASE_JWT_SECRET` — Supabase JWT signing secret (if HS256 verification is enabled)
+- `RAZORPAY_KEY_ID` — Razorpay Key ID (`rzp_test_...` or `rzp_live_...`)
+- `RAZORPAY_KEY_SECRET` — Razorpay Key Secret (**server-only**)
+- `RAZORPAY_WEBHOOK_SECRET` — Razorpay Webhook signing secret (**server-only**)
+- Email Provider (choose one):
+  - **Resend:** `RESEND_API_KEY` and `EMAIL_FROM`
+  - **SMTP:** `SMTP_HOST`, `SMTP_PORT` (`587`), `SMTP_SECURE` (`false`/`true`), `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM`
+
+### 3. External Dashboard Setup Steps
+1. **Supabase SQL Editor:** Review and run [`supabase_phase3_payments_gst_invoices.sql`](file:///d:/project_ecommerce/supabase_phase3_payments_gst_invoices.sql) once on your Supabase project.
+2. **Supabase Auth -> URL Configuration:**
+   - **Site URL:** `https://<your-domain>`
+   - **Additional Redirect URLs:** `https://<your-domain>/**`, `http://localhost:5173/**` (dev only)
+3. **Razorpay Dashboard -> Webhooks:**
+   - **Webhook URL:** `https://<your-domain>/api/payments/razorpay/webhook`
+   - **Secret:** Match `RAZORPAY_WEBHOOK_SECRET` in Vercel/server `.env`
+   - **Active Events:** `payment.authorized`, `payment.captured`, `payment.failed`, `order.paid`, `refund.processed`, `refund.failed`
+4. **Admin Tax & Store Settings (`/admin/taxes` & `/admin/settings`):**
+   - Supply your legal business name, registered GSTIN, PAN, state/state code, business address, support contact, shipping rates/pincodes, and toggle Razorpay / Auto-Confirm / Auto-Invoice / Email Notifications.

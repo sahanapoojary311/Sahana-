@@ -38,3 +38,27 @@
    3. [`supabase_phase2_storefront.sql`](file:///d:/project_ecommerce/supabase_phase2_storefront.sql)
 2. Run `npm run dev:client` (or `npm run dev`) and verify live `/admin` product creation + live Customer Storefront browsing, cart/checkout, Skin-Type Quiz, and order tracking.
 3. Confirm Phase 4 Staff Permission Matrix rules and Phase 5 Payment Gateway / Shipping / GST legal configuration before starting Staff Panel & Payment Gateway integration.
+
+
+---
+
+## Phase 3 Update (2026-12-07) — Razorpay, GST & Invoices, Shipping, and Production Config
+
+### Completed in Phase 3
+- **Database Migration (`supabase_phase3_payments_gst_invoices.sql`):**
+  - Added `payments`, `payment_attempts`, `payment_refunds`, and `payment_webhook_events` tables with RLS policies.
+  - Extended `orders`, `order_items`, `shipping_settings`, `business_settings`, and `business_tax_settings` for Razorpay tracking, shipment tracking, pincode serviceability, proportional coupon GST allocation, invoice sequencing, and email sender metadata.
+  - Updated `calculate_checkout_summary(4-arg)`, `place_customer_order`, and `track_order_status`; added `generate_order_invoice` and `update_order_shipment`.
+- **Express Backend (`server/`):**
+  - Added raw request body capture (`req.rawBody`) and `APP_URL`/`VITE_APP_URL` CORS allowance in `server/src/app.ts`.
+  - Implemented HMAC-SHA256 Checkout & Webhook verification, Razorpay REST v1 order creation/verification/capture/reconciliation/refund (`server/src/services/razorpayService.ts`), invoice retrieval/generation (`server/src/services/invoiceService.ts`), and Resend/SMTP confirmation emails (`server/src/services/emailService.ts`).
+  - Mounted `/api/payments/*` and `/api/invoices/:orderId`.
+- **Storefront (`client/src/pages/storefront/`, `client/src/components/storefront/`):**
+  - Razorpay Checkout SDK integration with server verification & retry/failure handling (`CheckoutPage.jsx`), printable GST Tax Invoice (`InvoiceModal.jsx`), order tracking/courier details (`MyOrdersPage.jsx`, `OrderTrackingPage.jsx`), and `getCanonicalAppUrl()` redirects.
+- **Admin Panel (`client/src/pages/admin/`):**
+  - Created `/admin/payments` (`PaymentsPage.jsx`) with status filtering, search, manual Razorpay reconciliation, and full/partial refunds.
+  - Extended `OrdersPage.jsx` (invoice viewer + courier/tracking editor), `TaxesPage.jsx` (`0/5/12/18/28%` GST presets + invoice sequence/terms/footer), and `SettingsPage.jsx` (Razorpay mode/toggles, email sender toggles, shipping tax rate, allowed/blocked pincodes).
+
+### Pending Manual Actions (User Supplied)
+- Review and run `supabase_phase3_payments_gst_invoices.sql` in Supabase SQL Editor.
+- Supply `SUPABASE_SERVICE_ROLE_KEY`, Razorpay keys (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`), `VITE_APP_URL`, SMTP/Resend credentials, and real GSTIN/business address in `.env` / Vercel / `/admin/taxes`.

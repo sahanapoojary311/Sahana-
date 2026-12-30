@@ -1,10 +1,14 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { DataTable, EmptyState, StatCard, StatusBadge } from '@/components/admin/AdminUI';
 import { AdminAuthProvider } from '@/contexts/AdminAuthContext';
+import { ToastProvider } from '@/contexts/ToastContext';
 import { AdminLoginPage } from '@/pages/admin/AdminLoginPage';
+import { PaymentsPage } from '@/pages/admin/PaymentsPage';
 import { ProtectedAdminRoute } from '@/routes/ProtectedAdminRoute';
+import { operationsService } from '@/services/operationsService';
 import {
   buildStoragePath,
   formatInr,
@@ -81,6 +85,31 @@ describe('VISTORA Admin UI & Auth Screens', () => {
     expect(
       await screen.findByRole('heading', { name: /Reset Admin Password/i })
     ).toBeInTheDocument();
+  });
+
+  it('renders PaymentsPage console and empty state when no transactions exist', async () => {
+    const spy = vi.spyOn(operationsService, 'listPayments').mockResolvedValueOnce([]);
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ToastProvider>
+          <AdminAuthProvider>
+            <MemoryRouter>
+              <PaymentsPage />
+            </MemoryRouter>
+          </AdminAuthProvider>
+        </ToastProvider>
+      </QueryClientProvider>
+    );
+
+    expect(
+      screen.getByRole('heading', { name: /Razorpay Transactions/i })
+    ).toBeInTheDocument();
+    expect(await screen.findByText(/No payment transactions yet/i)).toBeInTheDocument();
+    spy.mockRestore();
   });
 
   it('redirects unauthenticated access on ProtectedAdminRoute to /admin/login', async () => {

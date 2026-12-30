@@ -24,3 +24,13 @@
 |---|---|---|---|---|---|
 | ISS-002 | Brand Asset | `ref/Vistora Beauty Elegance Logo.png` has a soft cream background halo and thin tagline contrast on light surfaces. | Medium | Open | Accessible typography wordmark (`VistoraLogo`) is used in Admin/Header; provide transparent SVG if desired for invoices/storefront. |
 | ISS-006 | Remote Supabase Execution | `database_setup.sql` has not yet been executed in the remote Supabase project. | High (Blocker for live CRUD) | Open (Manual) | Owner executes `database_setup.sql` in Supabase SQL Editor and completes Section 25.5 Super Admin bootstrap. |
+
+
+---
+
+## Phase 3 / Phase 5 Issues Identified & Resolved (2026-12-07)
+- **Resolved — `SelectInput` prop mismatch in `SettingsPage.jsx`:** Replaced `options` array prop with standard `<option>` children matching `AdminUI.jsx`.
+- **Resolved — `URLSearchParams` ESLint global error:** Switched `operationsService.js` to `new window.URLSearchParams()`.
+- **Resolved — Service-role `log_admin_activity` RPC trap:** `log_admin_activity` calls `public.is_admin()` (`auth.uid()`), which fails when invoked from `service_role`; updated `issueRazorpayRefund` to insert directly into `admin_activity_logs` with `actor_id`.
+- **Resolved — Multi-refund balance validation & RBAC mismatch:** Added `remainingRefundable` check + pending refund lock in `issueRazorpayRefund`, added `assertValidPaymentTransition`, and aligned `/admin/payments` UI route permission to `resource="payments"`.
+- **Open (External Setup):** `server/.env` lacks `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_JWT_SECRET`, and `RAZORPAY_*` keys; live Razorpay test checkout requires owner credentials & running `supabase_phase3_payments_gst_invoices.sql`.

@@ -1,12 +1,20 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { InvoiceModal } from '@/components/storefront/InvoiceModal';
 import { ProductCard } from '@/components/storefront/ProductCard';
 import { StorefrontProvider } from '@/contexts/StorefrontContext';
+import { clientEnv, getCanonicalAppUrl } from '@/lib/env';
+import { CheckoutPage } from '@/pages/storefront/CheckoutPage';
 import { CustomerAuthPage } from '@/pages/storefront/CustomerAuthPage';
 import { OrderTrackingPage } from '@/pages/storefront/OrderTrackingPage';
 import { SkinQuizPage } from '@/pages/storefront/SkinQuizPage';
+import * as storefrontService from '@/services/storefrontService';
+
+afterEach(() => {
+  cleanup();
+});
 
 function renderWithProviders(ui) {
   const queryClient = new QueryClient({
@@ -77,5 +85,435 @@ describe('VISTORA Storefront Pages & Components', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Track Order/i }));
     expect(screen.getByText(/Enter both your Order Number and Email or Phone/i)).toBeInTheDocument();
+  });
+
+  it('resolves canonical app URL cleanly from VITE_APP_URL or browser origin', () => {
+    const previous = clientEnv.appUrl;
+    try {
+      clientEnv.appUrl = 'https://vistora-beauty.vercel.app/';
+      expect(getCanonicalAppUrl()).toBe('https://vistora-beauty.vercel.app');
+
+      clientEnv.appUrl = '';
+      expect(getCanonicalAppUrl()).toBe(window.location.origin);
+    } finally {
+      clientEnv.appUrl = previous;
+    }
+  });
+
+  it('renders GST Tax Invoice modal with CGST/SGST and HSN summary', () => {
+    const mockInvoice = {
+      invoice_number: 'VIS/2026-27/0001',
+      issued_at: '2026-12-07T09:00:00Z',
+      seller_legal_name: 'VISTORA Beauty Pvt Ltd',
+      seller_gstin: '27ABCDE1234F1Z5',
+      buyer_name: 'Ananya Sharma',
+      buyer_state: 'Maharashtra',
+      subtotal: 1180,
+      discount_amount: 0,
+      shipping_charge: 0,
+      taxable_amount: 1000,
+      total_tax: 180,
+      final_amount: 1180,
+      order: { order_number: 'VIS-2026-0001', razorpay_payment_id: 'pay_test123' },
+      billing_address_snapshot: { recipient_name: 'Ananya Sharma', city: 'Mumbai', state: 'Maharashtra', pincode: '400001' },
+      delivery_address_snapshot: { recipient_name: 'Ananya Sharma', city: 'Mumbai', state: 'Maharashtra', pincode: '400001' },
+      items: [
+        {
+          id: 'ii-1',
+          product_name_snapshot: 'Rosewater Hydrating Serum',
+          sku_snapshot: 'VST-SER-01',
+          hsn_code_snapshot: '33049990',
+          quantity: 1,
+          taxable_value: 1000,
+          applied_tax_rate: 18,
+          cgst_amount: 90,
+          sgst_amount: 90,
+          igst_amount: 0,
+          line_total: 1180,
+        },
+      ],
+      tax_breakdowns: [
+        {
+          id: 'tb-1',
+          hsn_code: '33049990',
+          applied_tax_rate: 18,
+          taxable_amount: 1000,
+          cgst_amount: 90,
+          sgst_amount: 90,
+          igst_amount: 0,
+        },
+      ],
+    };
+
+    render(<InvoiceModal invoice={mockInvoice} onClose={() => {}} />);
+
+    expect(screen.getByRole('dialog', { name: /Tax Invoice VIS\/2026-27\/0001/i })).toBeInTheDocument();
+    expect(screen.getByText(/GSTIN: 27ABCDE1234F1Z5/i)).toBeInTheDocument();
+    expect(screen.getAllByText('33049990').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('Grand Total (INR)')).toBeInTheDocument();
+    expect(screen.getByText('Print / Save PDF')).toBeInTheDocument();
+  });
+
+  it('shows both Online Razorpay and Offline COD payment options in CheckoutPage', async () => {
+    window.localStorage.setItem(
+      'vistora_guest_cart_v1',
+      JSON.stringify([{ product_id: 'prod-1', variant_id: null, quantity: 1 }])
+    );
+
+    const prodSpy = vi.spyOn(storefrontService, 'fetchProductsByIds').mockResolvedValue([
+      {
+        id: 'prod-1',
+        name: 'Rose Gold 8-Piece Essential Makeup Brush Set',
+        selling_price: 999,
+      },
+    ]);
+
+    const calcSpy = vi.spyOn(storefrontService, 'calculateCheckoutSummary').mockResolvedValue({
+      items: [
+        {
+          product_id: 'prod-1',
+          variant_id: null,
+          product_name: 'Rose Gold 8-Piece Essential Makeup Brush Set',
+          quantity: 1,
+          line_total: 999,
+        },
+      ],
+      subtotal: 999,
+      discount_amount: 0,
+      shipping_charge: 0,
+      taxable_amount: 846.61,
+      cgst_amount: 76.19,
+      sgst_amount: 76.2,
+      igst_amount: 0,
+      final_amount: 999,
+      is_intra_state: true,
+      prices_include_gst: true,
+      cod_enabled: true,
+      serviceable: true,
+    });
+
+    try {
+      renderWithProviders(<CheckoutPage />);
+
+      expect(await screen.findByText(/Online Payment via Razorpay/i)).toBeInTheDocument();
+      expect(screen.getByText(/Offline Payment — Cash on Delivery \(COD\)/i)).toBeInTheDocument();
+
+      // Default is Online Razorpay
+      expect(
+        await screen.findByRole('button', { name: /Pay ₹999 Online via Razorpay/i })
+      ).toBeInTheDocument();
+
+      // Switch to Offline COD
+      const codRadio = screen.getByRole('radio', { name: /Offline Payment/i });
+      fireEvent.click(codRadio);
+
+      expect(
+        screen.getByRole('button', { name: /Place Offline Order \(Cash on Delivery\)/i })
+      ).toBeInTheDocument();
+    } finally {
+      window.localStorage.removeItem('vistora_guest_cart_v1');
+      prodSpy.mockRestore();
+      calcSpy.mockRestore();
+    }
+  });
+
+  function setupCheckoutMocks(overrides = {}) {
+    window.localStorage.setItem(
+      'vistora_guest_cart_v1',
+      JSON.stringify([{ product_id: 'prod-1', variant_id: null, quantity: 1 }])
+    );
+
+    const prodSpy = vi.spyOn(storefrontService, 'fetchProductsByIds').mockResolvedValue([
+      {
+        id: 'prod-1',
+        name: 'Rose Gold 8-Piece Essential Makeup Brush Set',
+        selling_price: 999,
+      },
+    ]);
+
+    const calcSpy = vi.spyOn(storefrontService, 'calculateCheckoutSummary').mockResolvedValue({
+      items: [
+        {
+          product_id: 'prod-1',
+          variant_id: null,
+          product_name: 'Rose Gold 8-Piece Essential Makeup Brush Set',
+          quantity: 1,
+          line_total: 999,
+        },
+      ],
+      subtotal: 999,
+      discount_amount: 0,
+      shipping_charge: 0,
+      taxable_amount: 846.61,
+      cgst_amount: 76.19,
+      sgst_amount: 76.2,
+      igst_amount: 0,
+      final_amount: 999,
+      is_intra_state: true,
+      prices_include_gst: true,
+      cod_enabled: true,
+      serviceable: true,
+    });
+
+    const placeSpy = vi.spyOn(storefrontService, 'placeCustomerOrder').mockImplementation(
+      async ({ paymentMethod }) => ({
+        order_id: 'ord-uuid-1',
+        order_number: 'VIS-2026-0099',
+        final_amount: 999,
+        payment_status: 'pending',
+        order_status: 'placed',
+        payment_method: paymentMethod,
+      })
+    );
+    const createRzpSpy = vi.spyOn(storefrontService, 'createRazorpayOrder').mockResolvedValue({
+      key_id: 'rzp_test_12345',
+      razorpay_order_id: 'order_rzp_123',
+      amount_paise: 99900,
+      currency: 'INR',
+      order_id: 'ord-uuid-1',
+      order_number: 'VIS-2026-0099',
+      store_name: 'VISTORA',
+      prefill: { name: 'Ananya', email: 'ananya@example.com', contact: '9876543210' },
+      ...(overrides.createRzp || {}),
+    });
+    const verifySpy = vi.spyOn(storefrontService, 'verifyRazorpayPayment').mockResolvedValue({
+      already_paid: false,
+      order_id: 'ord-uuid-1',
+      order_number: 'VIS-2026-0099',
+      payment_status: 'paid',
+      order_status: 'confirmed',
+      razorpay_payment_id: 'pay_rzp_ok_123',
+      invoice_number: 'VIS-26-27-00001',
+    });
+    const failSpy = vi.spyOn(storefrontService, 'recordRazorpayFailure').mockResolvedValue({
+      already_paid: false,
+      payment_status: 'failed',
+    });
+    const codSpy = vi.spyOn(storefrontService, 'finalizeCodOrder').mockResolvedValue({
+      invoice_number: 'VIS-26-27-00002',
+      email_sent: false,
+    });
+
+    const fillRequiredFields = () => {
+      fireEvent.change(screen.getByPlaceholderText('you@example.com'), {
+        target: { value: 'ananya@example.com' },
+      });
+      fireEvent.change(screen.getByLabelText(/Recipient Full Name/i), {
+        target: { value: 'Ananya Sharma' },
+      });
+      fireEvent.change(screen.getByPlaceholderText('10-digit mobile number'), {
+        target: { value: '9876543210' },
+      });
+      fireEvent.change(screen.getByPlaceholderText(/House\/Flat No/i), {
+        target: { value: '221B Marine Drive' },
+      });
+      fireEvent.change(screen.getByLabelText(/^City/i), {
+        target: { value: 'Mumbai' },
+      });
+      fireEvent.change(screen.getByPlaceholderText('6-digit pincode'), {
+        target: { value: '400001' },
+      });
+    };
+
+    const cleanup = () => {
+      window.localStorage.removeItem('vistora_guest_cart_v1');
+      delete window.Razorpay;
+      prodSpy.mockRestore();
+      calcSpy.mockRestore();
+      placeSpy.mockRestore();
+      createRzpSpy.mockRestore();
+      verifySpy.mockRestore();
+      failSpy.mockRestore();
+      codSpy.mockRestore();
+    };
+
+    return {
+      placeSpy,
+      createRzpSpy,
+      verifySpy,
+      failSpy,
+      codSpy,
+      fillRequiredFields,
+      cleanup,
+    };
+  }
+
+  it('processes Razorpay online payment success via backend verification and never skips gateway', async () => {
+    const ctx = setupCheckoutMocks();
+    window.Razorpay = function MockRazorpay(opts) {
+      this.on = () => {};
+      this.open = () => {
+        opts.handler({
+          razorpay_order_id: opts.order_id,
+          razorpay_payment_id: 'pay_rzp_ok_123',
+          razorpay_signature: 'sig_valid',
+        });
+      };
+    };
+
+    try {
+      renderWithProviders(<CheckoutPage />);
+      const payBtn = await screen.findByRole(
+        'button',
+        { name: /Pay ₹999 Online via Razorpay/i },
+        { timeout: 4000 }
+      );
+      ctx.fillRequiredFields();
+      fireEvent.click(payBtn);
+
+      expect(await screen.findByText(/Payment Verified & Confirmed/i, {}, { timeout: 4000 })).toBeInTheDocument();
+      expect(screen.getByText('pay_rzp_ok_123')).toBeInTheDocument();
+      expect(ctx.placeSpy).toHaveBeenCalledWith(expect.objectContaining({ paymentMethod: 'online' }));
+      expect(ctx.createRzpSpy).toHaveBeenCalledWith('ord-uuid-1', 'ananya@example.com');
+      expect(ctx.verifySpy).toHaveBeenCalledTimes(1);
+      expect(ctx.codSpy).not.toHaveBeenCalled();
+    } finally {
+      ctx.cleanup();
+    }
+  });
+
+  it('handles Razorpay payment failure without confirming order and allows retry', async () => {
+    const ctx = setupCheckoutMocks();
+    window.Razorpay = function MockRazorpay() {
+      const listeners = {};
+      this.on = (evt, cb) => {
+        listeners[evt] = cb;
+      };
+      this.open = () => {
+        listeners['payment.failed']?.({
+          error: {
+            code: 'BAD_REQUEST_ERROR',
+            description: 'Payment declined by bank',
+            metadata: { order_id: 'order_rzp_123', payment_id: 'pay_fail_1' },
+          },
+        });
+      };
+    };
+
+    try {
+      renderWithProviders(<CheckoutPage />);
+      const payBtn = await screen.findByRole(
+        'button',
+        { name: /Pay ₹999 Online via Razorpay/i },
+        { timeout: 4000 }
+      );
+      ctx.fillRequiredFields();
+      fireEvent.click(payBtn);
+
+      expect(await screen.findByText(/Payment declined by bank/i, {}, { timeout: 4000 })).toBeInTheDocument();
+      expect(screen.queryByText(/Thank You for Your Order/i)).not.toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: /Retry Razorpay Payment \(VIS-2026-0099\)/i })
+      ).toBeInTheDocument();
+      expect(ctx.failSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ status: 'failed', razorpayPaymentId: 'pay_fail_1' })
+      );
+      expect(ctx.codSpy).not.toHaveBeenCalled();
+    } finally {
+      ctx.cleanup();
+    }
+  });
+
+  it('handles Razorpay payment modal cancellation safely with retry option', async () => {
+    const ctx = setupCheckoutMocks();
+    window.Razorpay = function MockRazorpay(opts) {
+      this.on = () => {};
+      this.open = () => {
+        opts.modal.ondismiss();
+      };
+    };
+
+    try {
+      renderWithProviders(<CheckoutPage />);
+      const payBtn = await screen.findByRole(
+        'button',
+        { name: /Pay ₹999 Online via Razorpay/i },
+        { timeout: 4000 }
+      );
+      ctx.fillRequiredFields();
+      fireEvent.click(payBtn);
+
+      expect(
+        await screen.findByText(/Payment was cancelled for order VIS-2026-0099/i, {}, { timeout: 4000 })
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/Thank You for Your Order/i)).not.toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: /Retry Razorpay Payment \(VIS-2026-0099\)/i })
+      ).toBeInTheDocument();
+      expect(ctx.failSpy).toHaveBeenCalledWith(expect.objectContaining({ status: 'cancelled' }));
+    } finally {
+      ctx.cleanup();
+    }
+  });
+
+  it('places COD order when Offline COD is selected without calling Razorpay APIs', async () => {
+    const ctx = setupCheckoutMocks();
+
+    try {
+      renderWithProviders(<CheckoutPage />);
+      await screen.findByRole('button', { name: /Pay ₹999 Online via Razorpay/i }, { timeout: 4000 });
+      ctx.fillRequiredFields();
+
+      fireEvent.click(screen.getByRole('radio', { name: /Offline Payment/i }));
+      fireEvent.click(
+        screen.getByRole('button', { name: /Place Offline Order \(Cash on Delivery\)/i })
+      );
+
+      expect(await screen.findByText(/COD Order Placed/i, {}, { timeout: 4000 })).toBeInTheDocument();
+      expect(ctx.placeSpy).toHaveBeenCalledWith(expect.objectContaining({ paymentMethod: 'cod' }));
+      expect(ctx.codSpy).toHaveBeenCalledWith('ord-uuid-1', 'ananya@example.com');
+      expect(ctx.createRzpSpy).not.toHaveBeenCalled();
+      expect(ctx.verifySpy).not.toHaveBeenCalled();
+    } finally {
+      ctx.cleanup();
+    }
+  });
+
+  it('prevents silent COD fallback and shows error when Razorpay backend API fails', async () => {
+    const ctx = setupCheckoutMocks();
+    ctx.createRzpSpy.mockRejectedValueOnce(new Error('Razorpay API credentials are not configured.'));
+    window.Razorpay = function MockRazorpay() {
+      this.on = () => {};
+      this.open = () => {};
+    };
+
+    try {
+      renderWithProviders(<CheckoutPage />);
+      const payBtn = await screen.findByRole(
+        'button',
+        { name: /Pay ₹999 Online via Razorpay/i },
+        { timeout: 4000 }
+      );
+      ctx.fillRequiredFields();
+      fireEvent.click(payBtn);
+
+      expect(
+        await screen.findByText(/Razorpay API credentials are not configured/i, {}, { timeout: 4000 })
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/Thank You for Your Order/i)).not.toBeInTheDocument();
+      expect(ctx.codSpy).not.toHaveBeenCalled();
+    } finally {
+      ctx.cleanup();
+    }
+  });
+
+  it('rejects missing or invalid payment method values cleanly', async () => {
+    expect(() => storefrontService.normalizeCheckoutPaymentMethod('')).toThrow(
+      /Invalid or missing payment method/i
+    );
+    expect(() => storefrontService.normalizeCheckoutPaymentMethod('bitcoin')).toThrow(
+      /Invalid or missing payment method/i
+    );
+    expect(storefrontService.normalizeCheckoutPaymentMethod('razorpay')).toBe('online');
+    expect(storefrontService.normalizeCheckoutPaymentMethod('cod')).toBe('cod');
+
+    await expect(
+      storefrontService.placeCustomerOrder({
+        items: [{ product_id: 'prod-1', quantity: 1 }],
+        billingAddress: {},
+        deliveryAddress: {},
+        paymentMethod: 'invalid_method',
+      })
+    ).rejects.toThrow(/Invalid or missing payment method/i);
   });
 });

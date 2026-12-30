@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { FileText, Truck } from 'lucide-react';
+import { InvoiceModal } from '@/components/storefront/InvoiceModal';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { StateNotice } from '@/components/ui/StateNotice';
 import { formatInr } from '@/lib/format';
-import { trackOrderStatus } from '@/services/storefrontService';
+import { fetchOrderInvoice, trackOrderStatus } from '@/services/storefrontService';
 import { formatDateTime } from '@/utils/adminHelpers';
 
 export function OrderTrackingPage() {
@@ -16,6 +18,8 @@ export function OrderTrackingPage() {
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
   const [searched, setSearched] = useState(false);
+  const [activeInvoice, setActiveInvoice] = useState(null);
+  const [loadingInvoice, setLoadingInvoice] = useState(false);
 
   const handleLookup = async (event) => {
     event.preventDefault();
@@ -123,6 +127,59 @@ export function OrderTrackingPage() {
               <p className="mt-3 text-right text-sm font-semibold">
                 Total: {formatInr(result.final_amount)}
               </p>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-sand)] pt-3 text-xs text-[var(--color-muted)]">
+                <div className="space-y-1">
+                  {result.razorpay_payment_id ? (
+                    <p>Razorpay Payment ID: {result.razorpay_payment_id}</p>
+                  ) : null}
+                  {result.tracking_number ? (
+                    <p className="flex items-center gap-1.5 text-[var(--color-ink)]">
+                      <Truck className="h-3.5 w-3.5 text-[var(--color-rose-gold-dark)]" aria-hidden="true" />
+                      <span>
+                        {result.courier_name ? `${result.courier_name}: ` : 'Tracking #: '}
+                        {result.tracking_url ? (
+                          <a
+                            href={result.tracking_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="underline text-[var(--color-rose-gold-dark)]"
+                          >
+                            {result.tracking_number}
+                          </a>
+                        ) : (
+                          result.tracking_number
+                        )}
+                      </span>
+                    </p>
+                  ) : null}
+                </div>
+                {result.order_id && (result.payment_status === 'paid' || result.payment_method === 'cod') ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    isLoading={loadingInvoice}
+                    onClick={async () => {
+                      setError('');
+                      setLoadingInvoice(true);
+                      try {
+                        const inv = await fetchOrderInvoice(
+                          result.order_id,
+                          contact.includes('@') ? contact.trim() : null
+                        );
+                        setActiveInvoice(inv);
+                      } catch (err) {
+                        setError(err instanceof Error ? err.message : 'Unable to load GST invoice.');
+                      } finally {
+                        setLoadingInvoice(false);
+                      }
+                    }}
+                  >
+                    <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                    {result.invoice_number ? `Invoice ${result.invoice_number}` : 'View GST Invoice'}
+                  </Button>
+                ) : null}
+              </div>
             </div>
 
             {(result.history || []).length > 0 ? (
@@ -150,6 +207,7 @@ export function OrderTrackingPage() {
           </div>
         ) : null}
       </div>
+      <InvoiceModal invoice={activeInvoice} onClose={() => setActiveInvoice(null)} />
     </section>
   );
 }

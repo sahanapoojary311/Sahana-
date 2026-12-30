@@ -1,6 +1,6 @@
 # FILE_MAP.md — VISTORA Repository File Map
 
-> **Last Updated:** 2026-12-04
+> **Last Updated:** 2026-12-07
 > **Rule:** Update this map whenever a significant file or folder is created, moved, or deleted.
 
 ---
@@ -9,11 +9,12 @@
 | Path | Purpose |
 |---|---|
 | [`database_setup.sql`](file:///d:/project_ecommerce/database_setup.sql) | Authoritative 26-section PostgreSQL / Supabase setup script (schema, RPCs, RLS, Storage, seeds, Super Admin bootstrap, verification queries) |
-| | [`supabase_fix_admin_permissions.sql`](file:///d:/project_ecommerce/supabase_fix_admin_permissions.sql) | Idempotent migration fixing `authenticated` table/function `GRANT`s, `categories`/`admin_notifications`/`category-images` RLS policies, and Super Admin verification queries |
+| [`supabase_fix_admin_permissions.sql`](file:///d:/project_ecommerce/supabase_fix_admin_permissions.sql) | Idempotent migration fixing `authenticated` table/function `GRANT`s, `categories`/`admin_notifications`/`category-images` RLS policies, and Super Admin verification queries |
 | [`supabase_phase2_storefront.sql`](file:///d:/project_ecommerce/supabase_phase2_storefront.sql) | Phase 2 Customer Storefront migration (wishlists, carts, product reviews, newsletter, contact inquiries, skin quiz submissions, public/customer RLS & RPCs) |
+| [`supabase_phase3_payments_gst_invoices.sql`](file:///d:/project_ecommerce/supabase_phase3_payments_gst_invoices.sql) | Phase 3 Payments, GST, Invoices & Shipping migration (`payments`, `payment_attempts`, `payment_refunds`, `payment_webhook_events`, `generate_order_invoice`, `update_order_shipment`, proportional coupon GST summary) |
 | [`supabase_seed_catalog.sql`](file:///d:/project_ecommerce/supabase_seed_catalog.sql) | Idempotent 8-brand, 50-product, 35-variant & initial inventory SQL seed mapped to all 6 categories & 33 subcategories |
 | `client/public/favicon.svg`, `client/public/favicon.ico` | VISTORA favicon assets referenced by `client/index.html` |
-| `package.json` | npm workspaces root (`client`, `server`) and unified scripts |
+| `package.json`, `vercel.json`, `api/index.mjs` | npm workspaces root (`client`, `server`), Vercel SPA + Express serverless entrypoint |
 | `README.md` | Local setup, env config, SQL execution guide, and verification commands |
 
 ## Reference Materials (`ref/`) & AI Memory (`.ai/`)
@@ -55,7 +56,8 @@
 | `client/src/pages/admin/InventoryPage.jsx` | Stock levels, transactional adjustments, immutable movement ledger |
 | `client/src/pages/admin/TaxesPage.jsx` | GST tax classes, CGST/SGST/IGST rates, business tax registration |
 | `client/src/pages/admin/CouponsPage.jsx` | Coupons CRUD, product/category eligibility, rule validator |
-| `client/src/pages/admin/OrdersPage.jsx` | Orders list, immutable price/tax/address snapshots, status updates |
+| `client/src/pages/admin/OrdersPage.jsx` | Orders list, immutable price/tax/address snapshots, GST invoice modal, shipment/courier tracking, status updates |
+| `client/src/pages/admin/PaymentsPage.jsx` | Razorpay transactions ledger, status filtering, manual reconciliation, full/partial refunds |
 | `client/src/pages/admin/CustomersPage.jsx` | Customer directory, addresses, order history, status control |
 | `client/src/pages/admin/BannersPage.jsx` | Desktop/mobile banner CRUD with Storage upload |
 | `client/src/pages/admin/SettingsPage.jsx` | Website settings, logo upload, shipping settings & zones |
@@ -71,6 +73,7 @@
 | `client/src/services/storefrontService.js` | Storefront catalog queries, wishlist/cart persistence, reviews, newsletter, contact, Skin-Type Quiz, and checkout/tracking RPCs |
 | `client/src/contexts/StorefrontContext.jsx` | Customer session, guest-to-auth cart merge, wishlist state, recently viewed, and cart/search drawer state |
 | `client/src/components/storefront/ProductCard.jsx` | Editorial 4:5 beauty product card with image hover swap, INR pricing, swatches, wishlist & quick-add |
+| `client/src/components/storefront/InvoiceModal.jsx` | Printable GST Tax Invoice modal with seller GSTIN, HSN summary, CGST/SGST/IGST breakdown |
 | `client/src/components/storefront/CartDrawer.jsx` | Slide-over accessible shopping bag drawer |
 | `client/src/components/storefront/SearchModal.jsx` | Storefront keyword search & department shortcuts modal |
 | `client/src/pages/storefront/StorefrontHomePage.jsx` | Editorial beauty homepage (hero banner, categories, best sellers, featured, quiz CTA, newsletter, verified reviews) |
@@ -89,5 +92,10 @@
 | `client/src/tests/Storefront.test.jsx` | Storefront ProductCard, Auth, Skin Quiz, and Order Tracking Vitest suite |
 
 ## Backend (`server/`) & Draft SQL (`supabase/`)
-- `server/` — Preserved Node.js + Express foundation (`/api/health`, `/api/auth/me`, middleware).
+- `server/src/config/env.ts`, `server/src/config/supabase.ts` — Environment validation, `getCanonicalAppUrl()`, public & admin Supabase clients
+- `server/src/app.ts`, `server/src/middleware/auth.ts`, `server/src/middleware/validate.ts`, `server/src/middleware/errorHandler.ts` — Express setup with rawBody webhook capture, CORS, auth/permission guards
+- `server/src/services/razorpayService.ts` — Razorpay REST API, HMAC-SHA256 checkout & webhook verification, reconciliation, refunds
+- `server/src/services/invoiceService.ts`, `server/src/services/emailService.ts` — GST invoice generation/fetch and Resend/SMTP confirmation emails
+- `server/src/routes/payments.routes.ts`, `server/src/routes/invoices.routes.ts`, `server/src/routes/health.ts`, `server/src/routes/auth.ts`
+- `server/tests/health.test.ts`, `server/tests/payments.test.ts` — Vitest + Supertest suites
 - `supabase/` — Earlier Phase 0/1 migration drafts (superseded by root `database_setup.sql`).

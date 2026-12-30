@@ -34,3 +34,16 @@
 - [x] P2-06: Build `SkinQuizPage.jsx`, `ContentPages.jsx` (CMS + Contact), and wire all routes in `App.tsx`
 - [x] P2-07: Add `Storefront.test.jsx` and verify `typecheck`, `lint`, `test` (`16/16`), and `build`
 - [!] P2-08: **Owner Manual Step:** Execute `supabase_phase2_storefront.sql` in Supabase SQL Editor and verify live storefront flows
+
+
+---
+
+## Phase 5 / Phase 3 Checklist (2026-12-07)
+- [x] Audit repository, `.env` variable names, `vercel.json` + `api/index.mjs`, localhost URLs & auth redirects
+- [x] Author additive DB migration `supabase_phase3_payments_gst_invoices.sql`
+- [x] Add Razorpay payment verification, webhooks, reconciliation, state transitions, and partial/full refund limits
+- [x] Add GST slab presets, proportional coupon GST math, invoice numbering, and printable GST invoice UI
+- [x] Add Admin `/admin/payments` detail modal, sorting, pagination, `payments` RBAC permission & shipment tracking
+- [x] Run `typecheck`, `lint`, `test`, and `build` cleanly
+- [ ] Run `supabase_phase3_payments_gst_invoices.sql` on Supabase after owner review
+- [ ] Configure Vercel/Supabase/Razorpay Dashboard & verify live Razorpay test checkout end-to-end

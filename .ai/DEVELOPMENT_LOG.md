@@ -24,3 +24,12 @@
   - Built all storefront pages (`StorefrontHomePage.jsx`, `ShopPage.jsx`, `BrandsPage.jsx`, `ProductDetailPage.jsx`, `WishlistPage.jsx`, `CartPage.jsx`, `CheckoutPage.jsx`, `CustomerAuthPage.jsx`, `AccountPage.jsx`, `MyOrdersPage.jsx`, `OrderTrackingPage.jsx`, `SkinQuizPage.jsx`, `ContentPages.jsx`) and mounted routes in `client/src/App.tsx`.
   - Added `client/src/tests/Storefront.test.jsx` (`4/4` passing) and verified full `npm run typecheck`, `npm run lint`, `npm run test` (`16/16` total), and `npm run build` (all `Exit Code 0`).
 - **Action (Catalog Seed SQL):** Created idempotent [`supabase_seed_catalog.sql`](file:///d:/project_ecommerce/supabase_seed_catalog.sql) seeding 8 brands, 50 physical beauty products across all 6 main categories and all 33 subcategories, 35 product variants (with hex colour swatches/sizes/volumes), and initial `inventory` + `inventory_movements` ledger rows.
+
+
+---
+
+## 2026-12-07 — Phase 3 / Phase 5 Implementation & Hardening
+- Created `supabase_phase3_payments_gst_invoices.sql` (payments ledger, webhook idempotency, invoice RPC, shipment tracking RPC, proportional coupon GST math).
+- Implemented Razorpay REST + HMAC-SHA256 verification, raw-body webhooks, reconciliation (including auto-capture for authorized payments), and remaining-balance refund guards in `server/src/services/razorpayService.ts`.
+- Built storefront Razorpay Checkout, printable GST `InvoiceModal`, shipment tracking UI, and centralized `getCanonicalAppUrl()`.
+- Built Admin `/admin/payments` (with detail modal, attempts/refunds history, search/status/sort/pagination, reconcile, refund, and `payments` RBAC), Orders shipment/invoice controls, Taxes slab presets & invoice sequence settings, and Store/Shipping Razorpay/Email/Pincode settings.

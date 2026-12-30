@@ -23,3 +23,15 @@ After executing `database_setup.sql`, `supabase_fix_admin_permissions.sql`, and 
 1. Verify Admin login at `/admin/login`, `categories` / `admin_notifications` `200 OK`, and product creation with image upload.
 2. Verify Customer Storefront at `/`, `/shop`, `/product/:slug`, `/wishlist`, `/cart`, `/checkout`, `/orders/track`, `/skin-quiz`, and `/contact` against live Supabase tables & RPCs.
 3. Verify zero `403`/`404` console errors and confirm unauthorized/customer accounts remain blocked from Admin operations.
+
+
+---
+
+## Phase 3 / Phase 5 Automated Verification (2026-12-07)
+- `npm run typecheck` (`server` + `client`): **Passed** (0 errors).
+- `npm run lint` (`server` + `client`): **Passed** (0 errors).
+- `npm run test`:
+  - `@vistora/server`: **2 test files passed, 13 tests passed** (`tests/payments.test.ts`: 10 tests covering checkout/webhook HMAC signatures, raw-body webhook validation, idempotent webhook duplicate handling, payment method masking, state transitions, amount/currency mismatch, ownership `403`, over-refund & pending-refund guards; `tests/health.test.ts`: 3 tests).
+  - `@vistora/client`: **3 test files passed, 16 tests passed** (`src/tests/Admin.test.jsx`: 8 tests including `PaymentsPage`; `src/tests/Storefront.test.jsx`: 6 tests including `getCanonicalAppUrl` and `InvoiceModal` CGST/SGST/HSN rendering; `src/tests/App.test.tsx`: 2 tests).
+- `npm run build` (`server` `tsc` + `client` `vite build`): **Passed**.
+- **Pending Live Tests (Not yet run):** End-to-end Razorpay sandbox checkout & webhook delivery against live Supabase/Vercel deployment (requires `supabase_phase3_payments_gst_invoices.sql` execution and Razorpay/Supabase service-role credentials).

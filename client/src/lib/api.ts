@@ -31,10 +31,19 @@ export class ApiClientError extends Error {
 
 function buildUrl(path: string): string {
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
-  if (!clientEnv.apiBaseUrl) {
+  const rawBase = (clientEnv.apiBaseUrl || '').trim().replace(/\/$/, '');
+  if (!rawBase) {
     return normalizedPath;
   }
-  return `${clientEnv.apiBaseUrl.replace(/\/$/, '')}${normalizedPath}`;
+  // Never route a deployed HTTPS origin (e.g. Vercel) to a leftover localhost VITE_API_BASE_URL
+  if (
+    typeof window !== 'undefined' &&
+    !/^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname) &&
+    /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(rawBase)
+  ) {
+    return normalizedPath;
+  }
+  return `${rawBase}${normalizedPath}`;
 }
 
 export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {

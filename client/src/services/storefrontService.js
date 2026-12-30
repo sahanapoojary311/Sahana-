@@ -1,3 +1,4 @@
+import { apiRequest } from '@/lib/api';
 import { getSupabaseClient } from '@/lib/supabase';
 import { execQuery, execRpc, requireSupabase } from './supabaseService';
 
@@ -543,7 +544,12 @@ export async function syncUserCartItem(userId, productId, variantId = null, quan
   }
 }
 
-export async function calculateCheckoutSummary(items, couponCode = null, deliveryState = null) {
+export async function calculateCheckoutSummary(
+  items,
+  couponCode = null,
+  deliveryState = null,
+  deliveryPincode = null
+) {
   const payload = items.map((item) => ({
     product_id: item.product_id,
     variant_id: item.variant_id || null,
@@ -555,8 +561,22 @@ export async function calculateCheckoutSummary(items, couponCode = null, deliver
       p_items: payload,
       p_coupon_code: couponCode || null,
       p_delivery_state: deliveryState || null,
+      p_delivery_pincode: deliveryPincode || null,
     },
     'Failed to calculate order summary.'
+  );
+}
+
+export function normalizeCheckoutPaymentMethod(paymentMethod) {
+  const normalized = String(paymentMethod ?? '').trim().toLowerCase();
+  if (normalized === 'online' || normalized === 'razorpay') {
+    return 'online';
+  }
+  if (normalized === 'cod') {
+    return 'cod';
+  }
+  throw new Error(
+    'Invalid or missing payment method. Choose Online Payment (Razorpay) or Cash on Delivery (COD).'
   );
 }
 
@@ -565,11 +585,12 @@ export async function placeCustomerOrder({
   billingAddress,
   deliveryAddress,
   couponCode = null,
-  paymentMethod = 'online',
+  paymentMethod,
   guestEmail = null,
   guestPhone = null,
   notes = null,
 }) {
+  const validatedMethod = normalizeCheckoutPaymentMethod(paymentMethod);
   const payload = items.map((item) => ({
     product_id: item.product_id,
     variant_id: item.variant_id || null,
@@ -583,7 +604,7 @@ export async function placeCustomerOrder({
       p_billing_address: billingAddress,
       p_delivery_address: deliveryAddress,
       p_coupon_code: couponCode || null,
-      p_payment_method: paymentMethod,
+      p_payment_method: validatedMethod,
       p_guest_email: guestEmail || null,
       p_guest_phone: guestPhone || null,
       p_notes: notes || null,
@@ -662,12 +683,75 @@ export async function fetchCustomerOrders(customerId) {
   const { data } = await execQuery(
     supabase
       .from('orders')
-      .select('*, items:order_items(*), history:order_status_history(*)')
+      .select(
+        '*, items:order_items(*), history:order_status_history(*), invoice:invoices(*, items:invoice_items(*), tax_breakdowns:invoice_tax_breakdowns(*)), payments:payments(id, razorpay_order_id, razorpay_payment_id, status, payment_method_type, paid_at)'
+      )
       .eq('customer_id', customerId)
       .order('ordered_at', { ascending: false }),
     'Failed to load your orders.'
   );
   return data || [];
+}
+
+export async function createRazorpayOrder(orderId, guestEmail = null) {
+  return apiRequest('/api/payments/razorpay/create-order', {
+    method: 'POST',
+    body: JSON.stringify({ order_id: orderId, guest_email: guestEmail || null }),
+  });
+}
+
+export async function verifyRazorpayPayment({
+  orderId,
+  razorpayOrderId,
+  razorpayPaymentId,
+  razorpaySignature,
+  guestEmail = null,
+}) {
+  return apiRequest('/api/payments/razorpay/verify', {
+    method: 'POST',
+    body: JSON.stringify({
+      order_id: orderId,
+      razorpay_order_id: razorpayOrderId,
+      razorpay_payment_id: razorpayPaymentId,
+      razorpay_signature: razorpaySignature,
+      guest_email: guestEmail || null,
+    }),
+  });
+}
+
+export async function recordRazorpayFailure({
+  orderId,
+  razorpayOrderId = null,
+  razorpayPaymentId = null,
+  status = 'failed',
+  reason = null,
+  errorCode = null,
+  guestEmail = null,
+}) {
+  return apiRequest('/api/payments/razorpay/failure', {
+    method: 'POST',
+    body: JSON.stringify({
+      order_id: orderId,
+      razorpay_order_id: razorpayOrderId,
+      razorpay_payment_id: razorpayPaymentId,
+      status,
+      reason,
+      error_code: errorCode,
+      guest_email: guestEmail || null,
+    }),
+  });
+}
+
+export async function finalizeCodOrder(orderId, guestEmail = null) {
+  return apiRequest('/api/payments/cod/finalize', {
+    method: 'POST',
+    body: JSON.stringify({ order_id: orderId, guest_email: guestEmail || null }),
+  });
+}
+
+export async function fetchOrderInvoice(orderId, guestEmail = null) {
+  const qs = guestEmail ? `?email=${encodeURIComponent(guestEmail)}` : '';
+  return apiRequest(`/api/invoices/${encodeURIComponent(orderId)}${qs}`);
 }
 
 export async function cancelCustomerOrder(orderId, reason) {

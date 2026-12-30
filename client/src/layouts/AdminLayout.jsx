@@ -6,6 +6,7 @@ import {
   BadgePercent,
   Bell,
   Boxes,
+  CreditCard,
   FolderTree,
   Image,
   LayoutDashboard,
@@ -55,6 +56,7 @@ const NAV_GROUPS = [
     label: 'Sales & Customers',
     items: [
       { to: '/admin/orders', label: 'Orders', icon: ShoppingBag, resource: 'orders' },
+      { to: '/admin/payments', label: 'Payments', icon: CreditCard, resource: 'payments' },
       { to: '/admin/customers', label: 'Customers', icon: Users, resource: 'customers' },
       { to: '/admin/coupons', label: 'Coupons', icon: BadgePercent, resource: 'coupons' },
     ],

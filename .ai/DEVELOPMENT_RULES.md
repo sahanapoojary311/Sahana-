@@ -54,3 +54,12 @@ Every coding session MUST follow this workflow:
 - Enforce both Express RBAC middleware AND Supabase RLS policies.
 - Sanitize inputs, enforce rate limits on auth/checkout/quiz/contact endpoints, and verify payment webhooks cryptographically.
 - Never commit `.env` files, real API keys, or PII dumps to Git.
+
+
+---
+
+## Phase 3 / Phase 5 Security & Payment Rules (2026-12-07)
+1. **Never trust client amounts or client payment-success flags:** Always create Razorpay orders from DB-calculated `final_amount * 100` paise and verify HMAC-SHA256 signatures (`timingSafeEqual`) + Razorpay REST payment fetch (`status === 'captured'`).
+2. **Preserve raw webhook bytes:** Never disable `express.json({ verify })` raw body capture; reject invalid/missing `x-razorpay-signature` with HTTP `400` and deduplicate via `payment_webhook_events.event_id`.
+3. **Never downgrade `paid` or over-refund:** Enforce `ALLOWED_PAYMENT_TRANSITIONS` and validate `amount <= (paidAmount - alreadyRefunded)` before calling Razorpay `/refund`.
+4. **Never store/log raw card numbers, UPI PINs, or payment secrets:** Store only masked method summaries (`vpa_masked`, `card_last4`, `card_network`) and keep all secrets in server env vars.

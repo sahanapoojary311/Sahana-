@@ -128,6 +128,10 @@ export const taxCouponService = {
       prices_include_gst: Boolean(payload.prices_include_gst),
       default_tax_class_id: payload.default_tax_class_id || null,
       invoice_prefix: payload.invoice_prefix?.trim().toUpperCase() || 'VIS',
+      invoice_next_sequence: payload.invoice_next_sequence ? Number(payload.invoice_next_sequence) : 1,
+      invoice_financial_year: payload.invoice_financial_year?.trim() || null,
+      invoice_terms: payload.invoice_terms?.trim() || null,
+      invoice_footer_note: payload.invoice_footer_note?.trim() || null,
     };
 
     const { data } = await execQuery(

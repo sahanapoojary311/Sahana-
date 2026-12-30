@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { StateNotice } from '@/components/ui/StateNotice';
 import { useStorefront } from '@/contexts/StorefrontContext';
+import { getCanonicalAppUrl } from '@/lib/env';
 import { getSupabaseClient } from '@/lib/supabase';
 import { ensureCustomerProfile } from '@/services/storefrontService';
 
@@ -38,7 +39,7 @@ export function CustomerAuthPage({ initialMode = 'login' }) {
     try {
       if (mode === 'forgot') {
         const { error: resetErr } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-          redirectTo: `${window.location.origin}/account`,
+          redirectTo: `${getCanonicalAppUrl()}/account`,
         });
         if (resetErr) throw resetErr;
         setStatusMsg('If an account exists for that email, a password reset link has been sent.');
@@ -47,6 +48,7 @@ export function CustomerAuthPage({ initialMode = 'login' }) {
           email: email.trim(),
           password,
           options: {
+            emailRedirectTo: `${getCanonicalAppUrl()}/account`,
             data: { full_name: fullName.trim(), phone: phone.trim() },
           },
         });

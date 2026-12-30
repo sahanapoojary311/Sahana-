@@ -1,3 +1,4 @@
+import { apiRequest } from '@/lib/api';
 import {
   deleteFromStorage,
   execQuery,
@@ -60,6 +61,51 @@ export const operationsService = {
       },
       'Failed to update order status.'
     );
+  },
+
+  async updateOrderShipment(orderId, payload) {
+    return execRpc(
+      'update_order_shipment',
+      {
+        p_order_id: orderId,
+        p_courier_name: payload.courier_name?.trim() || null,
+        p_tracking_number: payload.tracking_number?.trim() || null,
+        p_tracking_url: payload.tracking_url?.trim() || null,
+        p_shipping_method: payload.shipping_method?.trim() || null,
+      },
+      'Failed to update shipment tracking.'
+    );
+  },
+
+  async fetchOrderInvoice(orderId) {
+    return apiRequest(`/api/invoices/${encodeURIComponent(orderId)}`);
+  },
+
+  // ---------------- PAYMENTS & REFUNDS ----------------
+  async listPayments({ status = 'all', search = '', sortBy = 'created_at', sortDir = 'desc' } = {}) {
+    const params = new window.URLSearchParams();
+    if (status && status !== 'all') params.set('status', status);
+    if (search.trim()) params.set('search', search.trim());
+    if (sortBy) params.set('sortBy', sortBy);
+    if (sortDir) params.set('sortDir', sortDir);
+    const qs = params.toString() ? `?${params.toString()}` : '';
+    return apiRequest(`/api/payments/admin${qs}`);
+  },
+
+  async reconcilePayment(paymentId) {
+    return apiRequest(`/api/payments/admin/${encodeURIComponent(paymentId)}/reconcile`, {
+      method: 'POST',
+    });
+  },
+
+  async issueRefund(paymentId, { amount, reason }) {
+    return apiRequest(`/api/payments/admin/${encodeURIComponent(paymentId)}/refund`, {
+      method: 'POST',
+      body: JSON.stringify({
+        ...(amount !== '' && amount !== null && amount !== undefined ? { amount: Number(amount) } : {}),
+        reason: reason?.trim() || undefined,
+      }),
+    });
   },
 
   // ---------------- CUSTOMERS ----------------
@@ -228,6 +274,17 @@ export const operationsService = {
       currency: payload.currency?.trim() || 'INR',
       website_status: payload.website_status || 'active',
       business_info: payload.business_info?.trim() || null,
+      razorpay_enabled: payload.razorpay_enabled !== undefined ? Boolean(payload.razorpay_enabled) : true,
+      razorpay_mode: payload.razorpay_mode || 'test',
+      auto_confirm_paid_orders:
+        payload.auto_confirm_paid_orders !== undefined ? Boolean(payload.auto_confirm_paid_orders) : true,
+      auto_generate_invoice_on_paid:
+        payload.auto_generate_invoice_on_paid !== undefined
+          ? Boolean(payload.auto_generate_invoice_on_paid)
+          : true,
+      email_notifications_enabled: Boolean(payload.email_notifications_enabled),
+      sender_name: payload.sender_name?.trim() || 'VISTORA',
+      sender_email: payload.sender_email?.trim() || null,
     };
 
     const { data } = await execQuery(
@@ -257,6 +314,19 @@ export const operationsService = {
       estimated_delivery_days: payload.estimated_delivery_days?.trim() || null,
       cod_enabled: Boolean(payload.cod_enabled),
       delivery_notes: payload.delivery_notes?.trim() || null,
+      pincode_check_enabled: Boolean(payload.pincode_check_enabled),
+      allowed_pincodes: String(payload.allowed_pincodes_text || '')
+        .split(',')
+        .map((p) => p.trim())
+        .filter(Boolean),
+      blocked_pincodes: String(payload.blocked_pincodes_text || '')
+        .split(',')
+        .map((p) => p.trim())
+        .filter(Boolean),
+      default_shipping_tax_rate:
+        payload.default_shipping_tax_rate !== '' && payload.default_shipping_tax_rate !== null
+          ? Number(payload.default_shipping_tax_rate)
+          : 0,
     };
     const { data } = await execQuery(
       supabase.from('shipping_settings').update(clean).eq('id', 1).select().single(),

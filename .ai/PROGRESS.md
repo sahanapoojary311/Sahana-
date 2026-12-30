@@ -22,3 +22,15 @@
 
 - **Admin Panel (`/admin/*`):** Auth, RBAC matrix, Dashboard KPIs, Products CRUD + multi-image Storage + optional variants, Brands & Categories CRUD, Pricing, Suppliers & POs, Inventory ledger, GST Taxes, Coupons, Orders, Customers, Banners, Store & Shipping Settings, Notifications, Activity Logs, Admin Users.
 - **Customer Storefront (`/`):** Editorial Home, Shop All & Categories with multi-facet filters/sort/pagination, Partner Brands directory, Product Detail (4:5 gallery, variant swatches, live stock, verified reviews, related & recently viewed), Persistent Wishlist & Shopping Bag (`CartDrawer` + `CartPage` with guest-to-auth merge), Guest & Registered Checkout with server-authoritative pricing/GST/coupon/stock validation, Customer Auth & Account/Address Book, My Orders & self-service cancellation, Order Tracking lookup, Skin-Type Finder Quiz, and CMS/Contact pages.
+
+
+---
+
+## Phase 3 / Phase 5 Progress (2026-12-07)
+- [x] Author additive SQL migration (`supabase_phase3_payments_gst_invoices.sql`)
+- [x] Implement Express Razorpay checkout order, HMAC signature verification, raw-body webhooks, reconciliation, refunds, invoices, and confirmation email services
+- [x] Implement Storefront Razorpay Checkout, retry/failure flow, printable GST Tax Invoice (`InvoiceModal`), shipment tracking & canonical `VITE_APP_URL` redirects
+- [x] Implement Admin Payments Console (`/admin/payments` with detail view, sorting, pagination, reconciliation, refunds), `OrdersPage` shipment/invoice UI, `TaxesPage` presets/numbering, `SettingsPage` Razorpay/Email/Pincode settings
+- [x] Pass server + client Vitest suites (`9` server + `16` client), ESLint, TypeScript typecheck, and Vite/TSC builds
+- [ ] User review & execution of `supabase_phase3_payments_gst_invoices.sql` in Supabase SQL Editor
+- [ ] User configuration of production credentials (`SUPABASE_SERVICE_ROLE_KEY`, Razorpay test/live keys, webhook secret, `VITE_APP_URL`, SMTP/Resend, GSTIN)

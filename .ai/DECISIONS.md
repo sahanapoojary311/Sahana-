@@ -38,3 +38,12 @@
 | OPEN-010 | GST Legal Details | Configure legal entity name, registered address, state, GSTIN, PAN, and verified HSN tax rates in `/admin/taxes`. | Post-Phase 1 Config |
 | OPEN-011 | Policies & Support Copy | Provide return window, hygiene rules, FAQ, Privacy, Terms, and Contact copy. | Storefront Phase |
 | OPEN-012 | Staff Permission Matrix | Customize per-role permissions for the 7 future staff roles in `/admin/roles` before building the Staff Panel. | Staff Phase |
+
+
+---
+
+## Phase 3 / Phase 5 Architecture Decisions (2026-12-07)
+- **Native `fetch` + `node:crypto` for Razorpay:** Implemented Razorpay REST v1 calls without the CJS `razorpay` npm SDK to guarantee strict TypeScript NodeNext + Vercel serverless compatibility (`tsc -p tsconfig.json`) and straightforward Vitest HTTP stubbing.
+- **No Frontend Secrets (`VITE_*`):** `RAZORPAY_KEY_ID` is returned dynamically per order by `/api/payments/razorpay/create-order`; `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`, and `SMTP_PASS` remain strictly server-only env vars.
+- **Two-Stage Checkout Preserving Atomic Postgres Pricing/Inventory:** `place_customer_order` RPC computes prices, stock, coupons, shipping, and GST authoritatively inside PostgreSQL before `/api/payments/razorpay/create-order` fetches `final_amount` from DB in integer paise.
+- **Keep `localhost` Strictly as Dev Fallback:** `getCanonicalAppUrl()` uses `VITE_APP_URL` / `APP_URL` in production and falls back to `window.location.origin` / `http://localhost:5173` only locally.

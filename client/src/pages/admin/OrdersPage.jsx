@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Eye, ShoppingBag } from 'lucide-react';
+import { Eye, FileText, ShoppingBag, Truck } from 'lucide-react';
+import { InvoiceModal } from '@/components/storefront/InvoiceModal';
 import {
   AdminButton,
   DataTable,
@@ -14,6 +15,7 @@ import {
   SearchFilterBar,
   SelectInput,
   StatusBadge,
+  TextInput,
   TextareaInput,
 } from '@/components/admin/AdminUI';
 import { useToast } from '@/contexts/ToastContext';
@@ -51,6 +53,14 @@ export function OrdersPage() {
   const [selectedOrderId, setSelectedOrderId] = useState(null);
   const [newStatus, setNewStatus] = useState('');
   const [statusComment, setStatusComment] = useState('');
+  const [shipForm, setShipForm] = useState({
+    courier_name: '',
+    tracking_number: '',
+    tracking_url: '',
+    shipping_method: '',
+  });
+  const [activeInvoice, setActiveInvoice] = useState(null);
+  const [loadingInvoice, setLoadingInvoice] = useState(false);
 
   const {
     data: ordersResult,
@@ -84,6 +94,16 @@ export function OrdersPage() {
       toast.success('Order status updated');
     },
     onError: (err) => toast.error('Status update failed', err.message),
+  });
+
+  const shipmentMutation = useMutation({
+    mutationFn: ({ orderId, payload }) => operationsService.updateOrderShipment(orderId, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin-orders'] });
+      refetchDetail();
+      toast.success('Shipment tracking updated');
+    },
+    onError: (err) => toast.error('Shipment update failed', err.message),
   });
 
   const columns = [
@@ -140,6 +160,12 @@ export function OrdersPage() {
           onClick={() => {
             setSelectedOrderId(row.id);
             setNewStatus(row.order_status);
+            setShipForm({
+              courier_name: row.courier_name || '',
+              tracking_number: row.tracking_number || '',
+              tracking_url: row.tracking_url || '',
+              shipping_method: row.shipping_method || '',
+            });
           }}
         >
           <Eye className="h-3.5 w-3.5" aria-hidden="true" />
@@ -277,21 +303,103 @@ export function OrdersPage() {
               </div>
             </div>
 
-            <div className="flex flex-wrap justify-between gap-4 rounded border border-[var(--color-sand)] bg-[var(--color-cream)] p-4 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded border border-[var(--color-sand)] bg-[var(--color-cream)] p-4 text-xs">
               <div>
                 <p>Subtotal: {formatInr(orderDetail.subtotal)}</p>
                 <p>Discount: -{formatInr(orderDetail.discount_amount)}</p>
                 <p>Shipping: {formatInr(orderDetail.shipping_charge)}</p>
+                {orderDetail.razorpay_order_id ? (
+                  <p className="mt-1">Razorpay Order: {orderDetail.razorpay_order_id}</p>
+                ) : null}
+                {orderDetail.razorpay_payment_id ? (
+                  <p>Razorpay Payment: {orderDetail.razorpay_payment_id}</p>
+                ) : null}
               </div>
-              <div className="text-right">
+              <div className="text-right space-y-1">
+                <p>Taxable: {formatInr(orderDetail.taxable_amount)}</p>
                 <p>CGST: {formatInr(orderDetail.cgst_amount)}</p>
                 <p>SGST: {formatInr(orderDetail.sgst_amount)}</p>
                 <p>IGST: {formatInr(orderDetail.igst_amount)}</p>
                 <p className="mt-1 text-sm font-semibold text-[var(--color-ink)]">
                   Final Amount: {formatInr(orderDetail.final_amount)}
                 </p>
+                <div className="pt-1">
+                  <AdminButton
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    isLoading={loadingInvoice}
+                    onClick={async () => {
+                      setLoadingInvoice(true);
+                      try {
+                        const inv = await operationsService.fetchOrderInvoice(orderDetail.id);
+                        setActiveInvoice(inv);
+                      } catch (err) {
+                        toast.error('Invoice error', err.message);
+                      } finally {
+                        setLoadingInvoice(false);
+                      }
+                    }}
+                  >
+                    <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                    {orderDetail.invoice?.invoice_number
+                      ? `GST Invoice (${orderDetail.invoice.invoice_number})`
+                      : 'Generate / View GST Invoice'}
+                  </AdminButton>
+                </div>
               </div>
             </div>
+
+            {/* Shipment Tracking */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                shipmentMutation.mutate({ orderId: orderDetail.id, payload: shipForm });
+              }}
+              className="space-y-3 rounded border border-[var(--color-sand)] p-4"
+            >
+              <div className="flex items-center gap-2">
+                <Truck className="h-4 w-4 text-[var(--color-rose-gold-dark)]" aria-hidden="true" />
+                <h3 className="font-[var(--font-serif)] text-base font-medium">
+                  Shipment &amp; Courier Tracking
+                </h3>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <FormField label="Courier Partner">
+                  <TextInput
+                    placeholder="e.g. Delhivery, Shiprocket, BlueDart"
+                    value={shipForm.courier_name}
+                    onChange={(e) => setShipForm((p) => ({ ...p, courier_name: e.target.value }))}
+                  />
+                </FormField>
+                <FormField label="Tracking Number / AWB">
+                  <TextInput
+                    placeholder="AWB / Tracking code"
+                    value={shipForm.tracking_number}
+                    onChange={(e) => setShipForm((p) => ({ ...p, tracking_number: e.target.value }))}
+                  />
+                </FormField>
+                <FormField label="Tracking URL">
+                  <TextInput
+                    placeholder="https://..."
+                    value={shipForm.tracking_url}
+                    onChange={(e) => setShipForm((p) => ({ ...p, tracking_url: e.target.value }))}
+                  />
+                </FormField>
+                <FormField label="Shipping Method">
+                  <TextInput
+                    placeholder="e.g. Standard / Express"
+                    value={shipForm.shipping_method}
+                    onChange={(e) => setShipForm((p) => ({ ...p, shipping_method: e.target.value }))}
+                  />
+                </FormField>
+              </div>
+              <div className="flex justify-end">
+                <AdminButton type="submit" variant="secondary" size="sm" isLoading={shipmentMutation.isPending}>
+                  Save Tracking Info
+                </AdminButton>
+              </div>
+            </form>
 
             {/* Update Status */}
             <form
@@ -351,6 +459,7 @@ export function OrdersPage() {
           </div>
         ) : null}
       </Modal>
+      <InvoiceModal invoice={activeInvoice} onClose={() => setActiveInvoice(null)} />
     </div>
   );
 }

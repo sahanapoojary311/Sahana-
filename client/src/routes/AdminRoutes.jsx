@@ -15,6 +15,7 @@ import { InventoryPage } from '@/pages/admin/InventoryPage';
 import { TaxesPage } from '@/pages/admin/TaxesPage';
 import { CouponsPage } from '@/pages/admin/CouponsPage';
 import { OrdersPage } from '@/pages/admin/OrdersPage';
+import { PaymentsPage } from '@/pages/admin/PaymentsPage';
 import { CustomersPage } from '@/pages/admin/CustomersPage';
 import { BannersPage } from '@/pages/admin/BannersPage';
 import { SettingsPage } from '@/pages/admin/SettingsPage';
@@ -114,6 +115,14 @@ export function AdminRoutes() {
               element={
                 <ProtectedAdminRoute resource="orders">
                   <OrdersPage />
+                </ProtectedAdminRoute>
+              }
+            />
+            <Route
+              path="payments"
+              element={
+                <ProtectedAdminRoute resource="payments">
+                  <PaymentsPage />
                 </ProtectedAdminRoute>
               }
             />

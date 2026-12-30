@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { getCanonicalAppUrl } from '@/lib/env';
 import { getSupabaseClient } from '@/lib/supabase';
 import { hasSupabaseClientConfig } from '@/lib/env';
 import { normalizePgError } from '@/utils/adminHelpers';
@@ -150,7 +151,7 @@ export function AdminAuthProvider({ children }) {
     if (!supabase) {
       throw new Error('Supabase environment variables are not configured.');
     }
-    const redirectTo = `${window.location.origin}/admin/reset-password`;
+    const redirectTo = `${getCanonicalAppUrl()}/admin/reset-password`;
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo });
     if (error) {
       throw new Error(error.message);

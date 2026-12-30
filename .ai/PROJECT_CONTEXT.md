@@ -74,3 +74,11 @@
 
 - **Phase 1 Stack:** React 19 + Vite 6 + JavaScript/JSX (Admin Panel) + Tailwind CSS v4 + Supabase (PostgreSQL, Auth, Storage, RLS). Existing Express `server/` preserved for future checkout/payment/invoice phases.
 - **Open Business Decisions:** Legal GSTIN/PAN/HSN tax rates, exact fixed shipping fee, ~50 initial product catalog entries, payment gateway (Razorpay / Cashfree / PhonePe), delivery partner, email service, AI recommendation provider, and legal policy copy.
+
+
+---
+
+## Phase 3 / Phase 5 Payment, GST & Production Architecture (2026-12-07)
+- **Payment Gateway:** Razorpay Checkout (`INR`, integer paise on gateway API calls) with Express HMAC-SHA256 signature verification, REST API fetch/capture, raw-body idempotent webhooks (`/api/payments/razorpay/webhook`), manual reconciliation, and remaining-balance-guarded refunds.
+- **Tax & Invoices:** Configurable GST rates (`0%`, `5%`, `12%`, `18%`, `28%`), inclusive/exclusive pricing, CGST+SGST (intra-state) vs IGST (inter-state), proportional coupon GST allocation, shipping tax, and immutable GST tax invoices (`generate_order_invoice` + printable `InvoiceModal`).
+- **Shipping & Production Domain:** Configurable fixed shipping fee, free-shipping threshold, pincode allow/block lists, shipment courier/tracking updates (`update_order_shipment`), and canonical domain routing via `VITE_APP_URL` / `APP_URL` (`getCanonicalAppUrl()`).

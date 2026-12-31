@@ -6,6 +6,8 @@ import { InvoiceModal } from '@/components/storefront/InvoiceModal';
 import { ProductCard } from '@/components/storefront/ProductCard';
 import { StorefrontProvider } from '@/contexts/StorefrontContext';
 import { clientEnv, getCanonicalAppUrl } from '@/lib/env';
+import * as supabaseLib from '@/lib/supabase';
+import { AccountPage } from '@/pages/storefront/AccountPage';
 import { CheckoutPage } from '@/pages/storefront/CheckoutPage';
 import { CustomerAuthPage } from '@/pages/storefront/CustomerAuthPage';
 import { OrderTrackingPage } from '@/pages/storefront/OrderTrackingPage';
@@ -515,5 +517,150 @@ describe('VISTORA Storefront Pages & Components', () => {
         paymentMethod: 'invalid_method',
       })
     ).rejects.toThrow(/Invalid or missing payment method/i);
+  });
+
+  it('shows Verify Your Email screen with Resend Verification Email after genuine signup', async () => {
+    const signUpMock = vi.fn().mockResolvedValue({
+      data: {
+        user: { id: 'user-1', email: 'newcustomer@gmail.com', identities: [{ id: 'id-1' }] },
+        session: null,
+      },
+      error: null,
+    });
+    const resendMock = vi.fn().mockResolvedValue({ data: {}, error: null });
+
+    const spy = vi.spyOn(supabaseLib, 'getSupabaseClient').mockReturnValue({
+      auth: {
+        getSession: vi.fn().mockResolvedValue({ data: { session: null } }),
+        onAuthStateChange: vi.fn(() => ({ data: { subscription: { unsubscribe: vi.fn() } } })),
+        signUp: signUpMock,
+        resend: resendMock,
+      },
+    });
+
+    try {
+      renderWithProviders(<CustomerAuthPage initialMode="register" />);
+      fireEvent.change(screen.getByLabelText(/Full Name/i), { target: { value: 'Sahana P' } });
+      fireEvent.change(screen.getByLabelText(/Email Address/i), {
+        target: { value: 'NewCustomer@gmail.com' },
+      });
+      fireEvent.change(screen.getByLabelText(/Password/i), { target: { value: 'StrongPass123' } });
+      fireEvent.click(screen.getByRole('button', { name: /Create Account/i }));
+
+      expect(await screen.findByRole('heading', { name: /Verify Your Email/i })).toBeInTheDocument();
+      expect(screen.getByText('newcustomer@gmail.com')).toBeInTheDocument();
+      expect(signUpMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          email: 'newcustomer@gmail.com',
+          options: expect.objectContaining({
+            emailRedirectTo: expect.stringMatching(/\/account$/),
+          }),
+        })
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: /Resend Verification Email/i }));
+      expect(
+        await screen.findByText(/A fresh verification link has been requested for newcustomer@gmail\.com/i)
+      ).toBeInTheDocument();
+      expect(resendMock).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'signup', email: 'newcustomer@gmail.com' })
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: /Back to Sign In/i }));
+      expect(screen.getByRole('heading', { name: /Sign In to VISTORA/i })).toBeInTheDocument();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('rejects silent duplicate signup when Supabase returns empty identities array', async () => {
+    const signUpMock = vi.fn().mockResolvedValue({
+      data: {
+        user: { id: 'existing-user', email: 'existing@gmail.com', identities: [] },
+        session: null,
+      },
+      error: null,
+    });
+
+    const spy = vi.spyOn(supabaseLib, 'getSupabaseClient').mockReturnValue({
+      auth: {
+        getSession: vi.fn().mockResolvedValue({ data: { session: null } }),
+        onAuthStateChange: vi.fn(() => ({ data: { subscription: { unsubscribe: vi.fn() } } })),
+        signUp: signUpMock,
+      },
+    });
+
+    try {
+      renderWithProviders(<CustomerAuthPage initialMode="register" />);
+      fireEvent.change(screen.getByLabelText(/Full Name/i), { target: { value: 'Sahana P' } });
+      fireEvent.change(screen.getByLabelText(/Email Address/i), {
+        target: { value: 'existing@gmail.com' },
+      });
+      fireEvent.change(screen.getByLabelText(/Password/i), { target: { value: 'StrongPass123' } });
+      fireEvent.click(screen.getByRole('button', { name: /Create Account/i }));
+
+      expect(
+        await screen.findByText(/An account with this email already exists/i)
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: /Verify Your Email/i })).not.toBeInTheDocument();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('offers Resend Verification Email when login is blocked due to unconfirmed email and reports rate-limit errors', async () => {
+    const signInMock = vi.fn().mockResolvedValue({
+      data: { user: null, session: null },
+      error: { message: 'Email not confirmed', code: 'email_not_confirmed' },
+    });
+    const resendMock = vi.fn().mockResolvedValue({
+      data: null,
+      error: { message: 'Email rate limit exceeded', code: 'over_email_send_rate_limit' },
+    });
+
+    const spy = vi.spyOn(supabaseLib, 'getSupabaseClient').mockReturnValue({
+      auth: {
+        getSession: vi.fn().mockResolvedValue({ data: { session: null } }),
+        onAuthStateChange: vi.fn(() => ({ data: { subscription: { unsubscribe: vi.fn() } } })),
+        signInWithPassword: signInMock,
+        resend: resendMock,
+      },
+    });
+
+    try {
+      renderWithProviders(<CustomerAuthPage initialMode="login" />);
+      fireEvent.change(screen.getByLabelText(/Email Address/i), {
+        target: { value: 'unverified@gmail.com' },
+      });
+      fireEvent.change(screen.getByLabelText(/Password/i), { target: { value: 'StrongPass123' } });
+      fireEvent.click(screen.getByRole('button', { name: /^Sign In$/i }));
+
+      const resendBtn = await screen.findByRole('button', {
+        name: /Resend Verification Email to unverified@gmail\.com/i,
+      });
+      expect(resendBtn).toBeInTheDocument();
+
+      fireEvent.click(resendBtn);
+      expect(await screen.findByText(/Email sending limit reached temporarily/i)).toBeInTheDocument();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('displays callback error notice in AccountPage when email confirmation link is expired', async () => {
+    window.history.replaceState(
+      {},
+      '',
+      '/account#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired'
+    );
+    try {
+      renderWithProviders(<AccountPage />);
+      expect(
+        await screen.findByText(/Email verification link could not be completed/i)
+      ).toBeInTheDocument();
+      expect(screen.getByText(/Email link is invalid or has expired/i)).toBeInTheDocument();
+    } finally {
+      window.history.replaceState({}, '', '/');
+    }
   });
 });

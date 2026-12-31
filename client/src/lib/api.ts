@@ -52,19 +52,34 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
     headers.set('Content-Type', 'application/json');
   }
 
-  const supabase = getSupabaseClient();
-  if (supabase) {
-    const { data } = await supabase.auth.getSession();
-    const token = data.session?.access_token;
-    if (token && !headers.has('Authorization')) {
-      headers.set('Authorization', `Bearer ${token}`);
+  try {
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (token && !headers.has('Authorization')) {
+        headers.set('Authorization', `Bearer ${token}`);
+      }
     }
+  } catch {
+    // Allow guest / optionalAuth calls to proceed even if session lookup fails
   }
 
-  const response = await fetch(buildUrl(path), {
-    ...init,
-    headers,
-  });
+  const targetUrl = buildUrl(path);
+  let response: Response;
+  try {
+    response = await fetch(targetUrl, {
+      ...init,
+      headers,
+    });
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : 'Network request failed';
+    throw new ApiClientError(
+      0,
+      'NETWORK_ERROR',
+      `Unable to connect to payment API (${targetUrl}): ${reason}. Please check your connection and try again.`
+    );
+  }
 
   const payload = (await response.json().catch(() => null)) as
     ApiSuccessEnvelope<T> | ApiErrorEnvelope | null;

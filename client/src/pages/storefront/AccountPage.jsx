@@ -39,6 +39,33 @@ export function AccountPage() {
   const [newAddress, setNewAddress] = useState(EMPTY_ADDR);
   const [savingAddress, setSavingAddress] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [authCallbackError, setAuthCallbackError] = useState('');
+  const [verifiedNotice, setVerifiedNotice] = useState(false);
+
+  useEffect(() => {
+    if (authLoading || typeof window === 'undefined') return;
+
+    const hashRaw = window.location.hash.startsWith('#')
+      ? window.location.hash.slice(1)
+      : window.location.hash;
+    const hashParams = new window.URLSearchParams(hashRaw);
+    const searchParams = new window.URLSearchParams(window.location.search);
+
+    const cbError =
+      hashParams.get('error_description') ||
+      searchParams.get('error_description') ||
+      hashParams.get('error') ||
+      searchParams.get('error');
+    const cbType = hashParams.get('type') || searchParams.get('type');
+
+    if (cbError) {
+      setAuthCallbackError(cbError.replace(/\+/g, ' '));
+      window.history.replaceState({}, document.title, window.location.pathname);
+    } else if (cbType === 'signup' && user) {
+      setVerifiedNotice(true);
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+  }, [authLoading, user]);
 
   useEffect(() => {
     if (customerProfile) {
@@ -60,7 +87,21 @@ export function AccountPage() {
 
   if (!user) {
     return (
-      <section className="vistora-container py-14">
+      <section className="vistora-container py-14 space-y-4">
+        {authCallbackError ? (
+          <StateNotice
+            kind="error"
+            title="Email verification link could not be completed"
+            description={authCallbackError}
+            action={
+              <Link to="/login">
+                <Button variant="primary" size="sm">
+                  Go to Sign In / Resend Link
+                </Button>
+              </Link>
+            }
+          />
+        ) : null}
         <StateNotice
           kind="info"
           title="Sign in to view your account"
@@ -156,6 +197,14 @@ export function AccountPage() {
           </Button>
         </div>
       </div>
+
+      {verifiedNotice ? (
+        <StateNotice
+          kind="success"
+          title="Your email address has been verified"
+          description="Welcome to VISTORA. Your customer account is active."
+        />
+      ) : null}
 
       {errorMsg ? <StateNotice kind="error" title={errorMsg} /> : null}
 

@@ -34,3 +34,14 @@
 - **Resolved — Service-role `log_admin_activity` RPC trap:** `log_admin_activity` calls `public.is_admin()` (`auth.uid()`), which fails when invoked from `service_role`; updated `issueRazorpayRefund` to insert directly into `admin_activity_logs` with `actor_id`.
 - **Resolved — Multi-refund balance validation & RBAC mismatch:** Added `remainingRefundable` check + pending refund lock in `issueRazorpayRefund`, added `assertValidPaymentTransition`, and aligned `/admin/payments` UI route permission to `resource="payments"`.
 - **Open (External Setup):** `server/.env` lacks `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_JWT_SECRET`, and `RAZORPAY_*` keys; live Razorpay test checkout requires owner credentials & running `supabase_phase3_payments_gst_invoices.sql`.
+
+
+---
+
+## Registration & Email Verification Audit (2026-12-31)
+- **Resolved in Frontend (`CustomerAuthPage.jsx`, `AccountPage.jsx`):**
+  - Replaced misleading instant `"Registration successful..."` banner/redirect-to-login with a dedicated `verify_pending` view showing the exact registered email, spam-folder instructions, a **Resend Verification Email** button (`supabase.auth.resend`), loading indicator, and **Back to Sign In**.
+  - Added silent duplicate detection (`data.user.identities.length === 0`) so registering an already-existing email shows an error instead of falsely claiming a verification email was sent.
+  - Added unconfirmed-login detection (`email_not_confirmed`) with an inline **Resend Verification Email** action, plus rate-limit (`over_email_send_rate_limit`) and SMTP failure error mapping.
+  - Updated `AccountPage.jsx` to surface Supabase callback errors (such as `otp_expired`) and email-verified confirmation banners (`type=signup`).
+- **Open (External Supabase Dashboard Setup):** Live inbox delivery requires configuring **Custom SMTP (e.g. Resend)** and verifying **Authentication -> URL Configuration** in the Supabase Dashboard (the built-in Supabase mailer is rate-limited at ~2 emails/hour and restricted in production).

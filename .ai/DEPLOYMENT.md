@@ -83,3 +83,27 @@ Set in **Vercel -> Project -> Settings -> Environment Variables** (never expose 
    - **Active Events:** `payment.authorized`, `payment.captured`, `payment.failed`, `order.paid`, `refund.processed`, `refund.failed`
 4. **Admin Tax & Store Settings (`/admin/taxes` & `/admin/settings`):**
    - Supply your legal business name, registered GSTIN, PAN, state/state code, business address, support contact, shipping rates/pincodes, and toggle Razorpay / Auto-Confirm / Auto-Invoice / Email Notifications.
+
+
+---
+
+## Supabase Auth Email Verification & Custom SMTP Setup (2026-12-31)
+
+By default, Supabase's built-in mailer caps outbound auth emails (~2/hour across signup + password resets) and may drop/block delivery to external Gmail addresses. For reliable production email verification on `https://vistora-psi.vercel.app`:
+
+1. **Supabase Dashboard -> Authentication -> Providers -> Email:**
+   - Ensure **Enable Email provider** and **Confirm email** are turned ON.
+2. **Supabase Dashboard -> Authentication -> URL Configuration:**
+   - **Site URL:** `https://vistora-psi.vercel.app`
+   - **Redirect URLs:** `https://vistora-psi.vercel.app/**`
+3. **Supabase Dashboard -> Project Settings -> Authentication -> SMTP Settings (Custom SMTP via Resend):**
+   - Enable **Custom SMTP**
+   - **Sender email:** verified domain sender (e.g., `no-reply@your-verified-domain.com`)
+   - **Sender name:** `VISTORA`
+   - **Host:** `smtp.resend.com`
+   - **Port:** `465` (or `587`)
+   - **Username:** `resend`
+   - **Password:** your Resend API key (`re_...`)
+4. **Supabase Dashboard -> Authentication -> Email Templates -> Confirm signup:**
+   - Keep `{{ .ConfirmationURL }}` (uses `emailRedirectTo` + Site URL) or verify it points back to `{{ .RedirectTo }}`.
+5. **Logs:** Check **Supabase Dashboard -> Logs -> Auth Logs** if an email fails to deliver (`over_email_send_rate_limit`, SMTP `535`/`550`, or invalid redirect URL).

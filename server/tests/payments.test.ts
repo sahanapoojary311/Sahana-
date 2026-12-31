@@ -182,6 +182,18 @@ describe('Payment HTTP routes', () => {
     expect(response.status).toBe(400);
     expect(response.body.success).toBe(false);
   });
+
+  it('allows same-host Origin via CORS on /api/payments/razorpay/create-order', async () => {
+    const app = createApp();
+    const response = await request(app)
+      .post('/api/payments/razorpay/create-order')
+      .set('Host', 'vistora-preview.vercel.app')
+      .set('Origin', 'https://vistora-preview.vercel.app')
+      .send({ order_id: 'not-a-uuid' });
+
+    expect(response.status).toBe(400);
+    expect(response.headers['access-control-allow-origin']).toBe('https://vistora-preview.vercel.app');
+  });
 });
 
 describe('Payment state transitions, verification & refund guards', () => {

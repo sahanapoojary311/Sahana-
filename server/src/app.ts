@@ -37,15 +37,16 @@ export function createApp() {
     .filter(Boolean);
 
   app.use(
-    cors({
-      origin: (origin, callback) => {
-        if (!origin || allowedOrigins.includes(origin)) {
-          callback(null, true);
-          return;
-        }
-        callback(new Error(`Origin ${origin} not allowed by CORS`));
-      },
-      credentials: true,
+    cors((req, callback) => {
+      const origin = req.headers.origin;
+      const host = req.headers.host;
+      const sameHostOrigins = host ? [`https://${host}`, `http://${host}`] : [];
+
+      if (!origin || allowedOrigins.includes(origin) || sameHostOrigins.includes(origin)) {
+        callback(null, { origin: true, credentials: true });
+        return;
+      }
+      callback(new Error(`Origin ${origin} not allowed by CORS`));
     })
   );
 

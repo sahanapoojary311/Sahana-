@@ -10,6 +10,7 @@ import { useStorefront } from '@/contexts/StorefrontContext';
 import { formatInr } from '@/lib/format';
 import {
   calculateCheckoutSummary,
+  cancelCustomerOrder,
   createRazorpayOrder,
   fetchCustomerAddresses,
   fetchOrderInvoice,
@@ -85,6 +86,7 @@ export function CheckoutPage() {
   const [verifyingPayment, setVerifyingPayment] = useState(false);
   const [orderError, setOrderError] = useState('');
   const [pendingOnlineOrder, setPendingOnlineOrder] = useState(null);
+  const [cancellingPending, setCancellingPending] = useState(false);
   const [confirmedOrder, setConfirmedOrder] = useState(null);
   const [activeInvoice, setActiveInvoice] = useState(null);
   const [invoiceLoading, setInvoiceLoading] = useState(false);
@@ -340,6 +342,25 @@ export function CheckoutPage() {
       setOrderError(err instanceof Error ? err.message : 'Invoice is not ready yet.');
     } finally {
       setInvoiceLoading(false);
+    }
+  };
+
+  const handleCancelPendingOrder = async () => {
+    if (!pendingOnlineOrder?.order_id) return;
+    setCancellingPending(true);
+    setOrderError('');
+    try {
+      if (user) {
+        await cancelCustomerOrder(
+          pendingOnlineOrder.order_id,
+          'Cancelled before online payment completion'
+        );
+      }
+      setPendingOnlineOrder(null);
+    } catch (err) {
+      setOrderError(err instanceof Error ? err.message : 'Could not cancel pending order.');
+    } finally {
+      setCancellingPending(false);
     }
   };
 
@@ -828,6 +849,21 @@ export function CheckoutPage() {
 
             {orderError ? (
               <StateNotice kind="error" title="Checkout Notice" description={orderError} />
+            ) : null}
+
+            {pendingOnlineOrder ? (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  disabled={cancellingPending}
+                  onClick={handleCancelPendingOrder}
+                  className="text-xs font-medium text-[var(--color-muted)] underline hover:text-[var(--color-ink)] disabled:opacity-50"
+                >
+                  {cancellingPending
+                    ? 'Cancelling pending order...'
+                    : `Cancel Pending Order (${pendingOnlineOrder.order_number}) & Reset Checkout`}
+                </button>
+              </div>
             ) : null}
 
             <Button

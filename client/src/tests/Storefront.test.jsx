@@ -153,6 +153,7 @@ describe('VISTORA Storefront Pages & Components', () => {
     expect(screen.getByText(/GSTIN: 27ABCDE1234F1Z5/i)).toBeInTheDocument();
     expect(screen.getAllByText('33049990').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('Grand Total (INR)')).toBeInTheDocument();
+    expect(screen.getByText('Download Invoice')).toBeInTheDocument();
     expect(screen.getByText('Print / Save PDF')).toBeInTheDocument();
   });
 

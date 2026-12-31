@@ -13,6 +13,10 @@ describe('VISTORA Express API Foundation', () => {
     expect(res.body.data.status).toBe('ok');
     expect(res.body.data.service).toBe('vistora-api');
     expect(res.body.data.supabase).toBeDefined();
+    expect(res.body.data.canonicalAppUrl).toBeDefined();
+    expect(typeof res.body.data.integrations?.razorpayConfigured).toBe('boolean');
+    expect(typeof res.body.data.integrations?.webhookSecretConfigured).toBe('boolean');
+    expect(typeof res.body.data.integrations?.emailConfigured).toBe('boolean');
   });
 
   it('GET /api/auth/me rejects unauthenticated requests with 401', async () => {

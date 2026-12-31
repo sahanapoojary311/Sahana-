@@ -154,6 +154,19 @@ export function TaxesPage() {
 
       <ErrorAlert message={isError ? error?.message : ''} onRetry={refetch} />
 
+      {bizTax.gst_registered &&
+      (!bizTax.legal_name.trim() || !bizTax.gstin.trim() || !bizTax.registered_state.trim()) ? (
+        <div
+          role="alert"
+          className="rounded-[var(--radius-md)] border border-[var(--color-warning)]/40 bg-[var(--color-warning-bg)] px-4 py-3 text-xs text-[var(--color-warning)]"
+        >
+          <strong>Business Tax Setup Incomplete:</strong> Enter your official{' '}
+          <strong>Registered Legal Name</strong>, <strong>GSTIN</strong>, and{' '}
+          <strong>Registered State</strong> below before enabling live GST invoices. Without a
+          Registered State, inter-state IGST vs intra-state CGST/SGST cannot be differentiated.
+        </div>
+      ) : null}
+
       {/* Business Tax Registration Settings */}
       <AdminCard
         title="Business Tax Settings"

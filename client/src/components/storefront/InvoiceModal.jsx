@@ -1,7 +1,67 @@
-import { Printer, X } from 'lucide-react';
+import { Download, Printer, X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { formatInr } from '@/lib/format';
 import { formatDateTime } from '@/utils/adminHelpers';
+
+function escapeHtml(val) {
+  return String(val ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function downloadHtmlInvoice(invoice, items, taxBreakdowns, biz, taxMeta, orderMeta) {
+  const rowsHtml = items
+    .map(
+      (it) => `<tr>
+        <td><strong>${escapeHtml(it.product_name_snapshot)}</strong><br/><small>${escapeHtml(it.sku_snapshot)}</small></td>
+        <td>${escapeHtml(it.hsn_code_snapshot || '—')}</td>
+        <td style="text-align:right">${escapeHtml(it.quantity)}</td>
+        <td style="text-align:right">${escapeHtml(formatInr(it.taxable_value))}</td>
+        <td style="text-align:right">${escapeHtml(it.applied_tax_rate)}%</td>
+        <td style="text-align:right">${escapeHtml(formatInr(it.cgst_amount))}</td>
+        <td style="text-align:right">${escapeHtml(formatInr(it.sgst_amount))}</td>
+        <td style="text-align:right">${escapeHtml(formatInr(it.igst_amount))}</td>
+        <td style="text-align:right"><strong>${escapeHtml(formatInr(it.line_total))}</strong></td>
+      </tr>`
+    )
+    .join('');
+
+  const hsnHtml = taxBreakdowns.length
+    ? `<h3>HSN Tax Summary</h3><table><thead><tr><th>HSN</th><th>Rate</th><th>Taxable</th><th>CGST</th><th>SGST</th><th>IGST</th></tr></thead><tbody>${taxBreakdowns
+        .map(
+          (tb) =>
+            `<tr><td>${escapeHtml(tb.hsn_code || 'NA')}</td><td>${escapeHtml(tb.applied_tax_rate)}%</td><td>${escapeHtml(formatInr(tb.taxable_amount))}</td><td>${escapeHtml(formatInr(tb.cgst_amount))}</td><td>${escapeHtml(formatInr(tb.sgst_amount))}</td><td>${escapeHtml(formatInr(tb.igst_amount))}</td></tr>`
+        )
+        .join('')}</tbody></table>`
+    : '';
+
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>Tax Invoice ${escapeHtml(invoice.invoice_number)}</title>
+  <style>body{font-family:Arial,sans-serif;color:#2b2124;padding:32px;max-width:860px;margin:0 auto;font-size:12px}
+  h1{margin:0;font-size:22px}table{width:100%;border-collapse:collapse;margin:16px 0}th,td{border:1px solid #dfd3c8;padding:8px;text-align:left}th{background:#f5ece6}</style>
+  </head><body>
+  <h1>${escapeHtml(invoice.seller_legal_name || biz.store_name || 'VISTORA')} — Tax Invoice</h1>
+  <p><strong>Invoice #:</strong> ${escapeHtml(invoice.invoice_number)} &bull; <strong>Date:</strong> ${escapeHtml(formatDateTime(invoice.issued_at))} &bull; <strong>Order #:</strong> ${escapeHtml(orderMeta.order_number || '')}</p>
+  ${invoice.seller_gstin ? `<p><strong>Seller GSTIN:</strong> ${escapeHtml(invoice.seller_gstin)}</p>` : ''}
+  ${orderMeta.razorpay_payment_id ? `<p><strong>Payment ID:</strong> ${escapeHtml(orderMeta.razorpay_payment_id)}</p>` : ''}
+  <p><strong>Billed To:</strong> ${escapeHtml(invoice.buyer_name)} (${escapeHtml(invoice.buyer_state || 'India')})</p>
+  <table><thead><tr><th>Item & SKU</th><th>HSN</th><th>Qty</th><th>Taxable</th><th>GST%</th><th>CGST</th><th>SGST</th><th>IGST</th><th>Total</th></tr></thead><tbody>${rowsHtml}</tbody></table>
+  ${hsnHtml}
+  <p><strong>Subtotal:</strong> ${escapeHtml(formatInr(invoice.subtotal))} | <strong>Discount:</strong> ${escapeHtml(formatInr(invoice.discount_amount))} | <strong>Shipping:</strong> ${escapeHtml(formatInr(invoice.shipping_charge))} | <strong>Taxable:</strong> ${escapeHtml(formatInr(invoice.taxable_amount))} | <strong>Total GST:</strong> ${escapeHtml(formatInr(invoice.total_tax))} | <strong>Grand Total:</strong> ${escapeHtml(formatInr(invoice.final_amount))}</p>
+  <p><small>${escapeHtml(taxMeta.invoice_terms || '')} ${escapeHtml(taxMeta.invoice_footer_note || '')}</small></p>
+  </body></html>`;
+
+  const blob = new window.Blob([html], { type: 'text/html;charset=utf-8' });
+  const url = window.URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${String(invoice.invoice_number || 'vistora-invoice').replace(/[^a-zA-Z0-9_-]/g, '_')}.html`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  window.URL.revokeObjectURL(url);
+}
 
 function formatAddress(addr) {
   if (!addr || typeof addr !== 'object') return '—';
@@ -46,6 +106,17 @@ export function InvoiceModal({ invoice, onClose }) {
             </h2>
           </div>
           <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() =>
+                downloadHtmlInvoice(invoice, items, taxBreakdowns, biz, taxMeta, orderMeta)
+              }
+            >
+              <Download className="h-4 w-4" aria-hidden="true" />
+              Download Invoice
+            </Button>
             <Button type="button" variant="primary" size="sm" onClick={() => window.print()}>
               <Printer className="h-4 w-4" aria-hidden="true" />
               Print / Save PDF
